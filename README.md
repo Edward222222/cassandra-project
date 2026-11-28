@@ -1,1 +1,46 @@
-# cassandra
+# Project Cassandra
+
+**Short-term thermal prediction to support proactive workload decisions in HPC systems.**
+
+Cassandra forecasts when a GPU node in a supercomputer is about to overheat, early enough for a
+transparent, operator-controlled rule layer to act (hold new work off the node, request cooling,
+or flag it) before today's reactive 75 °C threshold alert would fire.
+
+Built for QMUL IOT6000U *Digital Innovation and Product Development*, Assessment 002, using the
+public **M100 ExaData** telemetry from CINECA's Marconi100 supercomputer
+([Borghesi et al., 2023](https://doi.org/10.1038/s41597-023-02174-3)).
+
+## Research question
+*To what extent can machine-learning-based thermal prediction support proactive
+workload-management decisions in high-performance computing systems?*
+
+## Status
+In development. Progress is tracked in GitHub issues and milestones, and in
+[`docs/STATUS.md`](docs/STATUS.md).
+
+## Repository layout
+```
+src/cassandra/
+  data/     raw M100 data -> node x minute grids, job tables, pseudonymisation
+  ml/       features, models, evaluation, alarm-threshold tuning
+  rules/    rule engine: warnings -> actions within operator limits
+  replay/   steps through historical data as if it were live
+  audit/    tamper-evident audit log
+  web/      FastAPI web application for operators
+tests/      pytest suite, run on every push and pull request
+docs/       project log and AI usage log
+```
+
+## Getting started
+```bash
+pip install -r requirements.txt
+pytest -q
+```
+The raw data is not included (tens of GB per month, and not ours to redistribute). Monthly archives
+are available from Zenodo via the dataset paper above.
+
+## Use of AI
+Generative and agentic AI is used in this project, as the assessment brief requires. Code is written
+with Anthropic's Claude and reviewed, run and tested by the author before every merge. AI-assisted
+commits carry a `Co-Authored-By: Claude` trailer, and each use is recorded in
+[`docs/AI_LOG.md`](docs/AI_LOG.md). All results come from running the code on the real data.
