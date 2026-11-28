@@ -222,7 +222,7 @@ __marimo__/
 # --- Project Cassandra ---
 # Data and model outputs: too large for GitHub, regenerable, and the raw data
 # (which contains user IDs) is not ours to redistribute.
-data/
+/data/
 *.tar
 *.parquet
 *.npy
