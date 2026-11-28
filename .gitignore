@@ -218,3 +218,16 @@ __marimo__/
 
 # Streamlit
 .streamlit/secrets.toml
+
+# --- Project Cassandra ---
+# Data and model outputs: too large for GitHub, regenerable, and the raw data
+# (which contains user IDs) is not ours to redistribute.
+data/
+*.tar
+*.parquet
+*.npy
+*.npz
+*.joblib
+# Secrets (pseudonymisation key, app secret) never live in the repo
+.secrets/
+*.key
