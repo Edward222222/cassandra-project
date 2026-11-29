@@ -27,14 +27,15 @@ src/cassandra/
   replay/   steps through historical data as if it were live
   audit/    tamper-evident audit log
   web/      FastAPI web application for operators
-tests/      pytest suite, run on every push and pull request
+tests/      pytest suite; CI also runs lint, security scans and a build check
 docs/       project log and AI usage log
 ```
 
 ## Getting started
 ```bash
-pip install -r requirements.txt
-pytest -q
+pip install -r requirements-dev.txt
+pytest -q --cov        # tests with coverage
+ruff check .           # lint
 ```
 The raw data is not included (tens of GB per month, and not ours to redistribute). Monthly archives
 are available from Zenodo via the dataset paper above.
