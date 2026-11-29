@@ -1,0 +1,10 @@
+# AI usage log
+
+Every meaningful use of AI in this project. Tools: **Claude** (Anthropic), used through claude.ai
+with access to the project folder and the GitHub repository. Newest first.
+
+| Date | What I asked for | What the AI produced | What I checked or changed | Outcome |
+|---|---|---|---|---|
+| 2026-11-28 | Project setup pull request | Package skeleton, smoke tests, GitHub Actions workflow, README, CLAUDE.md update | Reviewed the PR on GitHub before merging; tests run automatically | Awaiting review |
+| 2026-11-27 | Plan the project and break it into tasks | Plan and scope document; GitHub milestones, labels, issues and sub-issues | Made the open decisions myself (web app, four months of data, real jobs, video format); reorganised issues into parents and sub-issues | Plan agreed |
+| 2026-11-27 | Set up the repository history and project context | CLAUDE.md and project log | Chose to restart the history cleanly; asked for session links to be removed from commits | Committed |
