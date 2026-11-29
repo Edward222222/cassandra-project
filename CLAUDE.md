@@ -16,12 +16,13 @@ Existing 75 C threshold alerts stay as backup. Pilot at a live site (Marconi100 
 ## Data and method
 - Raw: monthly archives from Zenodo; per month `year_month=YY-MM/plugin=ipmi_pub/metric=<m>/a_0.parquet`
   (timestamp ms UTC, value, node "0"-"979") plus the Slurm job table. Point `CASSANDRA_RAW` at them.
-- Planned split (by date, never random): train October to early December 2021, validate
-  mid to late December 2021, test January to March 2022. Never tune on the test months.
+- Split (by date, never random): tune on 1-10 Jan 2022 with models trained on Oct-Dec 2021,
+  then retrain the final models on 1 Oct 2021 to 10 Jan 2022; test on 11 Jan to 31 Mar 2022.
+  Never tune on the test period. Event counts here use one-minute averages.
 - The web app replays ONLY the test months, reads only data before its replay clock, and never
   retrains while running. Replay clock = now minus 5 years when that falls in Jan-Mar, else it loops.
-- Event = crossing 75 C after >= 10 quiet minutes (same as the 001 feasibility work,
-  which found 11,624 such events in March).
+- Event = crossing 75 C after >= 10 quiet minutes. The 001 feasibility work counted on
+  20-second readings (11,624 in March); the one-minute grids give 7,936 in March.
 
 ## Architecture decisions
 - `src/cassandra/` package: data, ml, rules, replay, audit, web.

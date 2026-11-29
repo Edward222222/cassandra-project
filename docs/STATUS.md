@@ -3,6 +3,23 @@
 Newest first. Each entry: what changed, why, and what's next. Feeds the report's
 "evidence of iteration" and reflection sections.
 
+## 2026-11-29
+- Extracted the seven IPMI sensors and the job table for October 2021 to March 2022.
+- Dataset builder: monthly one-minute grids for all 980 nodes, joined into one timeline
+  across month boundaries; tests for minute means, gaps, filtering and joining.
+- Data check (reports/data_summary.md): GPU coverage above 99% from November; October has
+  about a quarter of nodes missing GPU readings until 27 October. October and November have
+  far fewer hot minutes (0.3-0.4%) than the test months (1.0-2.2%).
+- The grids hold one-minute averages, which suit forecasting. The 001 feasibility work looked
+  at every 20-second reading, which is why its March count (11,624 threshold events) is higher
+  than a minute-level count (7,936); the report will state which resolution each number uses.
+- Split set so December is fully used and every marking date is a fair test: tune on
+  1-10 January 2022, retrain the final models on 1 October 2021 to 10 January 2022, test on
+  11 January to 31 March 2022. Room air temperature rose from about 19 C to 22 C between
+  November and December and stayed there, so December and early January are the training
+  data closest to the test conditions.
+- Next: job table and pseudonymisation (#9, #13).
+
 ## 2026-11-28
 - Decided the data split: train on October to early December 2021, validate on mid to late
   December 2021, test on January to March 2022, so the months the report is likely to be marked
