@@ -3,6 +3,15 @@
 Newest first. Each entry: what changed, why, and what's next. Feeds the report's
 "evidence of iteration" and reflection sections.
 
+## 2026-11-30
+- Job tables for October 2021 to March 2022: 1,442,379 jobs from 884 users.
+- Identifiers re-keyed with HMAC-SHA256 under a secret key kept outside the repository, and
+  every column the rule layer does not need is dropped before anything is written.
+- Jobs placed on the node x minute timeline. Alignment check on 100 random nodes: 693 W and
+  44.1 C while running a job against 492 W and 37.4 C while idle, so job times and node
+  numbers line up with the sensor data.
+- Next: features and data split (#2).
+
 ## 2026-11-29
 - Extracted the seven IPMI sensors and the job table for October 2021 to March 2022.
 - Dataset builder: monthly one-minute grids for all 980 nodes, joined into one timeline
