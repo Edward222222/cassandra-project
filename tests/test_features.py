@@ -1,0 +1,63 @@
+"""Features may only use the past; targets may only use the future."""
+import numpy as np
+import pandas as pd
+
+from cassandra import config
+from cassandra.ml import targets
+from cassandra.ml.features import FEATURE_NAMES, IDLE, FeatureBuilder, job_age_grid
+
+
+class FakeStore:
+    """Same interface as GridStore, backed by small in-memory arrays."""
+
+    def __init__(self, n_nodes=3, n_minutes=120, seed=0):
+        rng = np.random.default_rng(seed)
+        self.start = pd.Timestamp("2022-01-01", tz="UTC")
+        self.n_minutes = n_minutes
+        self.grids = {m: (40 + rng.normal(0, 3, (n_nodes, n_minutes))).astype(np.float32)
+                      for m in config.METRICS}
+
+    def values(self, metric, nodes, minutes):
+        nodes, minutes = np.asarray(nodes), np.asarray(minutes)
+        out = np.full(minutes.shape, np.nan, np.float32)
+        ok = (minutes >= 0) & (minutes < self.n_minutes)
+        out[ok] = self.grids[metric][nodes[ok], minutes[ok]]
+        return out
+
+
+def test_feature_matrix_matches_feature_names():
+    X = FeatureBuilder(FakeStore()).build(np.array([0, 1]), np.array([40, 60]))
+    assert X.shape == (2, len(FEATURE_NAMES))
+
+
+def test_features_never_use_future_readings():
+    store = FakeStore()
+    nodes, minutes = np.array([0, 1, 2]), np.array([40, 50, 60])
+    before = FeatureBuilder(store).build(nodes, minutes)
+    for grid in store.grids.values():
+        grid[:, 61:] = 999.0                # rewrite everything after the latest sample
+    after = FeatureBuilder(store).build(nodes, minutes)
+    np.testing.assert_array_equal(before, after)
+
+
+def test_future_jobs_are_invisible(monkeypatch):
+    monkeypatch.setattr(config, "N_NODES", 3)
+    jn = pd.DataFrame({"node": [1], "start_min": [50], "end_min": [90]})
+    age = job_age_grid(jn, 120)
+    assert age[1, 49] == IDLE and age[1, 50] == 0 and age[1, 55] == 5 and age[1, 90] == IDLE
+    store = FakeStore()
+    X = FeatureBuilder(store, age).build(np.array([1, 1]), np.array([45, 55]))
+    running = X[:, FEATURE_NAMES.index("job_running")]
+    assert running.tolist() == [0.0, 1.0]   # at minute 45 the job has not started yet
+
+
+def test_targets_look_only_ahead():
+    store = FakeStore()
+    t = store.grids[config.TARGET]
+    t[0, :] = 60.0
+    t[0, 70] = 80.0
+    nodes = np.array([0, 0, 0])
+    minutes = np.array([50, 60, 70])
+    np.testing.assert_array_equal(targets.temp_change(store, nodes, minutes, 10), [0.0, 20, -20])
+    # 50: crossing is 20 min away; 60: within 10 min; 70: already hot, so no warning needed
+    assert targets.will_cross(store, nodes, minutes, 10).tolist() == [0, 1, 0]

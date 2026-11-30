@@ -5,7 +5,8 @@ with access to the project folder and the GitHub repository. Newest first.
 
 | Date | What I asked for | What the AI produced | What I checked or changed | Outcome |
 |---|---|---|---|---|
-| 2026-11-30 | Job tables and pseudonymisation | Job loader, keyed pseudonymiser, job-to-grid alignment, schema document, tests, job summary | Review pending | Awaiting review |
+| 2026-11-30 | Features and data split | Split module, 29 past-only features, targets, leakage tests, feature report | Review pending | Awaiting review |
+| 2026-11-30 | Job tables and pseudonymisation | Job loader, keyed pseudonymiser, job-to-grid alignment, schema document, tests, job summary | Reviewed the PR on GitHub | Merged |
 | 2026-11-29 | Dataset builder for six months | Monthly grid builder, cross-month store, tests, data summary | Reviewed the PR on GitHub | Merged |
 | 2026-11-28 | Project setup pull request | Package skeleton, smoke tests, GitHub Actions workflow, README, CLAUDE.md update | Reviewed the PR on GitHub; tests run automatically | Merged |
 | 2026-11-27 | Plan the project and break it into tasks | Plan and scope document; GitHub milestones, labels, issues and sub-issues | Made the open decisions myself (web app, four months of data, real jobs, video format); reorganised issues into parents and sub-issues | Plan agreed |

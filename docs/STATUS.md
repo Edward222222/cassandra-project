@@ -10,7 +10,16 @@ Newest first. Each entry: what changed, why, and what's next. Feeds the report's
 - Jobs placed on the node x minute timeline. Alignment check on 100 random nodes: 693 W and
   44.1 C while running a job against 492 W and 37.4 C while idle, so job times and node
   numbers line up with the sensor data.
-- Next: features and data split (#2).
+- Split as minute ranges: train while tuning on 1 October to 31 December 2021, tune on
+  1-10 January 2022, retrain on 1 October 2021 to 10 January 2022, test on 11 January to
+  31 March 2022. A sample's look-back and its furthest target both stay inside its period.
+- 29 features from readings at or before each minute: GPU temperature and its recent
+  changes, node and CPU power, fan speed, inlet air temperature, voltage-regulator and CPU
+  temperature, whether a job is running and how long it has run, and time of day.
+- Targets: temperature change 5, 10 and 15 minutes ahead, and whether the node crosses 75 C
+  within each horizon. Crossings are rare: about 0.3-0.4% of node-minutes in every period.
+- Tests prove features ignore future readings and jobs that have not started yet.
+- Next: forecasters (#3).
 
 ## 2026-11-29
 - Extracted the seven IPMI sensors and the job table for October 2021 to March 2022.
