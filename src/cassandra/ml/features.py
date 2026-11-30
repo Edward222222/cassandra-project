@@ -1,0 +1,122 @@
+"""What the models see: features built only from readings at or before each minute.
+
+A sample is one (node, minute t). Every feature uses readings from minutes <= t,
+the same information a live system would have at that moment. Job context comes
+from jobs that had already *started* by t; nothing about a job's future (its end
+time, or jobs not yet started) is used.
+"""
+from __future__ import annotations
+
+import warnings
+
+import numpy as np
+import pandas as pd
+
+from cassandra import config
+from cassandra.data.store import GridStore
+
+TEMP_LAGS = (1, 2, 5, 10, 15, 30)
+POWER_LAGS = (1, 2, 5, 10, 15)
+IDLE = np.iinfo(np.uint16).max  # "no job running" in the job-age grid
+
+# name -> plain-English description (used in reports/features.md)
+FEATURES: dict[str, str] = {
+    "temp": "GPU 0 temperature now (C)",
+    **{f"temp_d{k}": f"Change in GPU temperature over the last {k} min" for k in TEMP_LAGS},
+    "temp_mean5": "Average GPU temperature over the last 5 min",
+    "temp_std5": "Variability of GPU temperature over the last 5 min",
+    "temp_max30": "Highest GPU temperature in the last 30 min",
+    "power": "Node power now (W)",
+    **{f"power_d{k}": f"Change in node power over the last {k} min" for k in POWER_LAGS},
+    "power_mean5": "Average node power over the last 5 min",
+    "cpu_power": "CPU 0 power now (W)",
+    "cpu_power_d5": "Change in CPU power over the last 5 min",
+    "fan": "Fan 0 speed now (RPM)",
+    "fan_d5": "Change in fan speed over the last 5 min",
+    "ambient": "Air temperature at the node inlet (C)",
+    "vdd_temp": "CPU voltage-regulator temperature (C)",
+    "vdd_temp_d5": "Change in voltage-regulator temperature over the last 5 min",
+    "cpu_temp": "CPU 0 core temperature (C); often missing",
+    "job_running": "1 if a job is running on the node now",
+    "job_age": "Minutes since the current job started (capped at 1 day)",
+    "hour_sin": "Time of day (sine)",
+    "hour_cos": "Time of day (cosine)",
+}
+FEATURE_NAMES = list(FEATURES)
+
+
+def job_age_grid(job_nodes: pd.DataFrame, n_minutes: int) -> np.ndarray:
+    """(N_NODES, minutes) uint16: minutes since the running job started, IDLE if none.
+
+    Only start times are used to fill the grid forward; a job's end time only marks
+    where to stop, which at minute t a live system also knows (the job is still running).
+    """
+    age = np.full((config.N_NODES, n_minutes), IDLE, dtype=np.uint16)
+    jn = job_nodes[(job_nodes["end_min"] > job_nodes["start_min"])
+                   & (job_nodes["end_min"] > 0) & (job_nodes["start_min"] < n_minutes)]
+    jn = jn.sort_values("start_min")  # later jobs overwrite earlier ones on shared nodes
+    for node, start, end in zip(jn["node"].to_numpy(), jn["start_min"].to_numpy(),
+                                jn["end_min"].to_numpy(), strict=True):
+        lo, hi = max(start, 0), min(end, n_minutes)
+        age[node, lo:hi] = np.minimum(np.arange(lo - start, hi - start), 1440)
+    return age
+
+
+def job_age_path():
+    return config.processed_dir() / "grids" / "job_age.npy"
+
+
+def load_job_age(store: GridStore) -> np.ndarray:
+    """Job-age grid for ``store``'s timeline, built from the job list on first use."""
+    from cassandra.data.job_grid import job_nodes_path
+
+    path = job_age_path()
+    if not path.exists():
+        jn = pd.read_parquet(job_nodes_path(), columns=["node", "start_min", "end_min"])
+        path.parent.mkdir(parents=True, exist_ok=True)
+        np.save(path, job_age_grid(jn, store.n_minutes))
+    return np.load(path, mmap_mode="r")
+
+
+class FeatureBuilder:
+    def __init__(self, store: GridStore, job_age: np.ndarray | None = None):
+        self.store = store
+        self.job_age = job_age
+
+    def _v(self, metric, nodes, minutes, back=0):
+        return self.store.values(metric, nodes, minutes - back)
+
+    def build(self, nodes: np.ndarray, minutes: np.ndarray) -> np.ndarray:
+        """Float32 matrix (samples, len(FEATURE_NAMES)); NaN marks a missing sensor."""
+        nodes, minutes = np.asarray(nodes), np.asarray(minutes)
+        v, tgt = self._v, config.TARGET
+        temp = v(tgt, nodes, minutes)
+        cols = [temp] + [temp - v(tgt, nodes, minutes, k) for k in TEMP_LAGS]
+        last5 = np.stack([v(tgt, nodes, minutes, k) for k in range(5)])
+        last30 = np.stack([v(tgt, nodes, minutes, k) for k in range(31)])
+        power = v("total_power", nodes, minutes)
+        p5 = np.stack([v("total_power", nodes, minutes, k) for k in range(5)])
+        with warnings.catch_warnings():  # all-missing windows give NaN, which is intended
+            warnings.simplefilter("ignore", RuntimeWarning)
+            cols += [np.nanmean(last5, 0), np.nanstd(last5, 0), np.nanmax(last30, 0)]
+            cols += [power] + [power - v("total_power", nodes, minutes, k) for k in POWER_LAGS]
+            cols.append(np.nanmean(p5, 0))
+        for metric in ("p0_power", "fan0_0"):
+            now = v(metric, nodes, minutes)
+            cols += [now, now - v(metric, nodes, minutes, 5)]
+        cols.append(v("ambient", nodes, minutes))
+        vdd = v("p0_vdd_temp", nodes, minutes)
+        cols += [vdd, vdd - v("p0_vdd_temp", nodes, minutes, 5)]
+        cols.append(v("p0_core0_temp", nodes, minutes))
+
+        if self.job_age is not None:
+            age = self.job_age[nodes, minutes].astype(np.float32)
+            running = (age != IDLE).astype(np.float32)
+            cols += [running, np.where(running == 1, age, np.nan).astype(np.float32)]
+        else:
+            cols += [np.full(len(nodes), np.nan, np.float32)] * 2
+
+        minute_of_day = (self.store.start.hour * 60 + self.store.start.minute + minutes) % 1440
+        angle = minute_of_day / 1440 * 2 * np.pi
+        cols += [np.sin(angle).astype(np.float32), np.cos(angle).astype(np.float32)]
+        return np.column_stack(cols).astype(np.float32)
