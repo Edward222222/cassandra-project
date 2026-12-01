@@ -3,6 +3,41 @@
 Newest first. Each entry: what changed, why, and what's next. Feeds the report's
 "evidence of iteration" and reflection sections.
 
+## Where the detail is
+
+Every result comes from code in `src/cassandra/` run on the real data; each report names
+the commit and seed it was produced with.
+
+| What | Report | Issue |
+|---|---|---|
+| Dataset coverage, hot minutes and threshold events per month | `reports/data_summary.md` | #1 |
+| Jobs, users and job-to-sensor alignment | `reports/jobs_summary.md` | #9 |
+| The 29 model inputs | `reports/features.md` | #2 |
+| Forecaster settings tried and chosen | `reports/forecasters_tuning.md` | #3 |
+| Every model and baseline scored on the tuning days | `reports/evaluation_tune.md` (+ `.json`) | #4 |
+| Experiments to improve the models | added to the evaluation table as each is run | #95 |
+
+## 2026-12-01 (evaluation)
+- One scoring tool for the whole project, run on every node-minute of the tuning days
+  (1-10 January 2022, 1,354 threshold events). The test period stays locked until the final
+  run (#103), so experiments cannot be tuned to it.
+- Baselines: persistence, trend (carry on the last 5 minutes' rate), today's 75 C alert and
+  lower alert levels of 70 C and 72 C.
+- Accuracy matches the tuning run: gradient boosting beats persistence at every horizon; the
+  trend baseline is much worse than both, so recent slopes overshoot.
+- Warnings tell a different story. Today's alert warns about 0% of events in advance. An alert
+  at 70 C warns about 94% but raises about 1,300-1,700 false alarms a day across the fleet.
+  The gradient-boosting forecast is the opposite: its alarms are almost always right (86-99%)
+  but it warns about only 8-12% of events, because a model trained to minimise average error
+  predicts cautious changes and rarely forecasts a jump to 75 C.
+- This is the case for the warning classifier (#5): train directly on "will it cross 75 C"
+  and choose the alarm level on the tuning days, aiming between those two extremes.
+- Found while checking the facility data: room cooling changed on 29 November 2021 (air
+  conditioners' supply air from about 14 C to 19.5 C and their power from about 70 kW to
+  22 kW; node inlet air from about 19 C to 22 C the same day). Set points did not change.
+  Tracked as an experiment (#97). Measured room PUE averaged about 1.46.
+- Next: warning classifier (#5), then the experiments in #95.
+
 ## 2026-11-30 (forecasters)
 - Trained ridge regression and gradient boosting to predict the change in GPU temperature
   5, 10 and 15 minutes ahead; two settings each, chosen on 1-10 January 2022 and refitted
