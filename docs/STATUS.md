@@ -3,6 +3,19 @@
 Newest first. Each entry: what changed, why, and what's next. Feeds the report's
 "evidence of iteration" and reflection sections.
 
+## 2026-11-30 (forecasters)
+- Trained ridge regression and gradient boosting to predict the change in GPU temperature
+  5, 10 and 15 minutes ahead; two settings each, chosen on 1-10 January 2022 and refitted
+  on 1 October 2021 to 10 January 2022.
+- On the tuning days, gradient boosting beats persistence at every horizon (0.73 vs 0.81 C
+  at 5 minutes, 0.90 vs 1.00 C at 10, 1.03 vs 1.11 C at 15). Ridge is worse than
+  persistence at every horizon, so simple linear relationships are not enough.
+- When the node is hot, gradient boosting still beats persistence at 5 and 10 minutes but
+  not at 15 (1.13 vs 1.06 C): it under-predicts peaks, which supports adding a classifier
+  for the warning itself (#5).
+- Models are saved with a SHA-256 manifest and refused if the file has changed.
+- Next: evaluation on the test period (#4).
+
 ## 2026-11-30
 - Job tables for October 2021 to March 2022: 1,442,379 jobs from 884 users.
 - Identifiers re-keyed with HMAC-SHA256 under a secret key kept outside the repository, and
