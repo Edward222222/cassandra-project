@@ -53,6 +53,14 @@ def save(model, name: str, info: dict | None = None) -> Path:
     return path
 
 
+def info(name: str) -> dict:
+    """Settings recorded for ``name`` when it was saved (no file is unpickled)."""
+    entry = _read_manifest().get(name)
+    if entry is None:
+        raise ModelIntegrityError(f"model '{name}' is not in the manifest")
+    return dict(entry)
+
+
 def load(name: str):
     """Load a model only if its file matches the hash recorded when it was saved."""
     entry = _read_manifest().get(name)
