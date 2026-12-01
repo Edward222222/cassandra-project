@@ -20,12 +20,12 @@ from cassandra.data.store import GridStore
 from cassandra.ml import model_store, targets
 from cassandra.ml.features import FeatureBuilder, load_job_age
 from cassandra.ml.forecasters import CANDIDATES, SEED
+from cassandra.ml.metrics import HOT_C, mae
 from cassandra.ml.sampling import sample
 from cassandra.ml.split import periods
 
 N_TRAIN = 500_000
 N_TUNE = 300_000
-HOT_C = 70.0  # "hot regime": future temperature at or above 70 C
 
 
 def git_commit() -> str:
@@ -45,11 +45,6 @@ def git_commit() -> str:
         return head[:7]
     except OSError:
         return "unknown"
-
-
-def mae(pred, y, mask=None):
-    err = np.abs(pred - y)
-    return float(err[mask].mean() if mask is not None else err.mean())
 
 
 def dataset(store, builder, period, n, rng, warm_share):
