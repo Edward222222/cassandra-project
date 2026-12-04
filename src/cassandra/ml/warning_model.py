@@ -12,12 +12,18 @@ already fires and there is nothing to warn about.
 """
 from __future__ import annotations
 
+import warnings
+
+import numpy as np
 from sklearn.ensemble import HistGradientBoostingClassifier
 
 from cassandra import config
 from cassandra.ml import targets
 from cassandra.ml.forecasters import SEED
+from cassandra.ml.metrics import warning_scores
 from cassandra.ml.sampling import sample
+
+THRESHOLDS = tuple(round(t, 2) for t in (0.02, 0.04, 0.06, 0.08, *np.arange(0.10, 0.951, 0.05)))
 
 
 def classifier(learning_rate: float = 0.1, max_leaf_nodes: int = 31):
@@ -44,3 +50,30 @@ def dataset(store, builder, period, n, rng, warm_share):
     ys = {h: targets.will_cross(store, nodes, minutes, h) for h in config.HORIZONS_MIN}
     return X, ys
 
+
+def f1(precision: float, recall: float) -> float:
+    if not precision or not recall or np.isnan(precision) or np.isnan(recall):
+        return 0.0
+    return 2 * precision * recall / (precision + recall)
+
+
+def threshold_curve(prob: np.ndarray, temp: np.ndarray, horizon: int,
+                    thresholds=THRESHOLDS) -> list[dict]:
+    """Warning scores on a (nodes, minutes) block for each probability threshold.
+
+    ``f1`` balances the share of events warned against the share of alarms that were
+    right, so neither "warn about everything" nor "never warn" scores well.
+    """
+    curve = []
+    known = np.isfinite(prob)
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore", RuntimeWarning)
+        for t in thresholds:
+            s = warning_scores(known & (np.nan_to_num(prob) >= t), temp, horizon)
+            curve.append({"threshold": t, **s, "f1": f1(s["precision"], s["warned_share"])})
+    return curve
+
+
+def choose_threshold(curve: list[dict]) -> dict:
+    """The point on the curve with the best F1 (the lower threshold wins a tie)."""
+    return max(curve, key=lambda p: (p["f1"], -p["threshold"]))
