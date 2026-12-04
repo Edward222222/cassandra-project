@@ -16,6 +16,7 @@ def test_round_trip_keeps_settings():
     loaded = model_store.load("ridge_h5")
     assert loaded.alpha == 3.0
     assert loaded.predict([[2.0]])[0] == pytest.approx(model.predict([[2.0]])[0])
+    assert model_store.info("ridge_h5")["horizon"] == 5
 
 
 def test_tampered_file_is_refused():

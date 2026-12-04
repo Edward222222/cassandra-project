@@ -5,7 +5,8 @@ with access to the project folder and the GitHub repository. Newest first.
 
 | Date | What I asked for | What the AI produced | What I checked or changed | Outcome |
 |---|---|---|---|---|
-| 2026-11-30 | Temperature forecasters | Sampler, ridge and gradient-boosting models, tuning run, checksum-verified model store, tests | Review pending | Awaiting review |
+| 2026-12-01 | Evaluation tool | Baselines, accuracy and warning metrics, tuning-day evaluation run, results tables, tests | Review pending | Awaiting review |
+| 2026-11-30 | Temperature forecasters | Sampler, ridge and gradient-boosting models, tuning run, checksum-verified model store, tests | Reviewed the PR on GitHub | Merged |
 | 2026-11-30 | Features and data split | Split module, 29 past-only features, targets, leakage tests, feature report | Reviewed the PR on GitHub | Merged |
 | 2026-11-30 | Job tables and pseudonymisation | Job loader, keyed pseudonymiser, job-to-grid alignment, schema document, tests, job summary | Reviewed the PR on GitHub | Merged |
 | 2026-11-29 | Dataset builder for six months | Monthly grid builder, cross-month store, tests, data summary | Reviewed the PR on GitHub | Merged |
