@@ -15,7 +15,31 @@ the commit and seed it was produced with.
 | The 29 model inputs | `reports/features.md` | #2 |
 | Forecaster settings tried and chosen | `reports/forecasters_tuning.md` | #3 |
 | Every model and baseline scored on the tuning days | `reports/evaluation_tune.md` (+ `.json`) | #4 |
+| Warning classifier settings, threshold curve and trade-off chart | `reports/warning_tuning.md` (+ `warning_curve.json`, `warning_tradeoff.png`) | #5 |
 | Experiments to improve the models | added to the evaluation table as each is run | #95 |
+
+## 2026-12-04 (warning classifier)
+- The processed data was rebuilt from the raw archives in a fresh environment. The data
+  summary, job summary, forecaster tuning and evaluation came out the same to every
+  reported decimal place (only run times differ), so the pipeline reproduces from raw. A new pseudonymisation key was
+  generated, so job and user pseudonyms differ from before; no stored result uses them.
+- Warning classifier: gradient boosting trained directly on "will this GPU cross 75 C within
+  h minutes", using only minutes when the node is below 75 C. Settings chosen by average
+  precision on the tuning days; alarm threshold chosen on every node-minute of the tuning
+  days by F1 of events warned and alarms that were right.
+- At 15 minutes ahead it warns about 92.8% of threshold events (81.8% at least 5 minutes
+  early) with 82.6% of alarms right and about 300 false alarms a day across the fleet. An
+  alert at 70 C warns about 93.9% but with 52.8% right and about 1,300 false alarms a day,
+  so the classifier keeps the same coverage with about a quarter of the false alarms. The
+  gradient-boosting forecast warned about 11.5%.
+- The trade-off chart (`reports/warning_tradeoff.png`) shows the classifier's curve above
+  every baseline at every horizon. The threshold can be moved along it if operators prefer
+  fewer alarms.
+- Alarms far outnumber events (about 17,000 against 1,353) because nodes hovering near 75 C
+  cross it repeatedly; those repeat crossings count as correct alarms but not as new events.
+  The same rule applies to every baseline, so the comparison is fair, but the rule layer
+  should not raise an alarm on every repeat. To look at in the error analysis (#96).
+- Next: experiments in #95, starting with the error analysis (#96).
 
 ## 2026-12-01 (evaluation)
 - One scoring tool for the whole project, run on every node-minute of the tuning days

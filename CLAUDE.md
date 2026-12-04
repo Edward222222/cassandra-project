@@ -41,6 +41,9 @@ Existing 75 C threshold alerts stay as backup. Pilot at a live site (Marconi100 
   and docs/AI_LOG.md.
 - ML PRs commit code plus small results files (tables, charts, settings + commit hash); trained
   model files are never committed. Seeds fixed so results reproduce.
+- Report screenshots: remind Edward when the last M1 PR merges (milestones page, issue #3 with
+  its sub-issues, a merged PR with its checks) and when the report is nearly done (milestones
+  page, closed-PR list, Actions tab). Crop out username and avatar.
 
 ## Working rules (from Edward)
 - Change only the words he asks for; don't rewrite his wording or add filler.
