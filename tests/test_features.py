@@ -61,3 +61,17 @@ def test_targets_look_only_ahead():
     np.testing.assert_array_equal(targets.temp_change(store, nodes, minutes, 10), [0.0, 20, -20])
     # 50: crossing is 20 min away; 60: within 10 min; 70: already hot, so no warning needed
     assert targets.will_cross(store, nodes, minutes, 10).tolist() == [0, 1, 0]
+
+
+def test_crossing_label_edges():
+    """Counts a crossing exactly h minutes ahead, not h + 1, and never one in the past."""
+    store = FakeStore()
+    t = store.grids[config.TARGET]
+    t[1, :] = 60.0
+    t[1, 80] = 75.0                 # reaches the threshold exactly at minute 80
+    nodes = np.array([1, 1, 1, 1])
+    minutes = np.array([69, 70, 79, 81])
+    # 69: 11 min away (outside 10); 70: exactly 10 min; 79: 1 min; 81: the crossing is past
+    assert targets.will_cross(store, nodes, minutes, 10).tolist() == [0, 1, 1, 0]
+    t[1, 75] = np.nan                # a gap in the readings does not hide a later crossing
+    assert targets.will_cross(store, nodes[1:2], minutes[1:2], 10).tolist() == [1]
