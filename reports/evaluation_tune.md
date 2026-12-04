@@ -1,6 +1,6 @@
 # Evaluation on the tuning days
 
-Every node-minute of 1-10 January 2022 (980 nodes). Models fitted on 500,000 node-minutes from 1 October to 31 December 2021 with the settings chosen in `forecasters_tuning.md`. Seed 42, code at commit 214e904. The test period is not used.
+Every node-minute of 1-10 January 2022 (980 nodes). Models fitted on 500,000 node-minutes from 1 October to 31 December 2021 with the settings chosen in `forecasters_tuning.md`. Seed 42, code at commit ccac55f. The test period is not used.
 
 * Error = mean absolute error of the predicted temperature (C). Hot = actual temperature h minutes ahead at least 70 C.
 * Events = crossings of 75 C after 10 quiet minutes (what today's alert fires on). Warned = a warning came in the h minutes before the crossing; early = at least 5 minutes before.
@@ -27,6 +27,7 @@ Every node-minute of 1-10 January 2022 (980 nodes). Models fitted on 500,000 nod
 | trend forecast | 72.4% | 24.2% | 4 | 17,348 | 24.8% | 1308 |
 | ridge forecast | 0.4% | 0.0% | 1 | 3,235 | 72.9% | 88 |
 | gbm forecast | 8.2% | 2.3% | 3 | 5,329 | 85.7% | 76 |
+| warning classifier (p >= 0.04) | 94.3% | 77.3% | 5 | 18,399 | 56.1% | 810 |
 
 ## 10 minutes ahead
 
@@ -49,6 +50,7 @@ Every node-minute of 1-10 January 2022 (980 nodes). Models fitted on 500,000 nod
 | trend forecast | 95.1% | 71.2% | 7 | 39,951 | 17.9% | 3285 |
 | ridge forecast | 1.6% | 1.6% | 10 | 1,777 | 98.7% | 2 |
 | gbm forecast | 9.9% | 5.5% | 6 | 5,184 | 98.8% | 6 |
+| warning classifier (p >= 0.15) | 94.1% | 81.5% | 10 | 17,855 | 76.8% | 415 |
 
 ## 15 minutes ahead
 
@@ -71,3 +73,4 @@ Every node-minute of 1-10 January 2022 (980 nodes). Models fitted on 500,000 nod
 | trend forecast | 99.2% | 85.0% | 12 | 65,665 | 12.5% | 5755 |
 | ridge forecast | 2.3% | 2.3% | 11 | 1,374 | 99.9% | 0 |
 | gbm forecast | 11.5% | 6.1% | 9 | 4,590 | 99.5% | 2 |
+| warning classifier (p >= 0.25) | 92.8% | 81.8% | 15 | 17,141 | 82.6% | 298 |
