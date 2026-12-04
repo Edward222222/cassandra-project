@@ -7,9 +7,10 @@ the table it writes. The test period is not touched; it is scored once, at the e
   ``train_forecasters`` (read from the model manifest) on the same seeded sample.
 * Every node-minute of the tuning days is scored, not a sample, so warnings can be
   checked against the real threshold events.
-* Accuracy: error in C overall and when hot. Warnings: a model warns when its
-  predicted temperature h minutes ahead reaches 75 C; threshold baselines warn when
-  the temperature now reaches a level.
+* Accuracy: error in C overall and when hot. Warnings: a forecaster warns when its
+  predicted temperature h minutes ahead reaches 75 C; the warning classifier warns
+  when its probability of crossing reaches the threshold chosen by ``train_warning``;
+  threshold baselines warn when the temperature now reaches a level.
 
 Results go to ``reports/evaluation_tune.md`` and ``reports/evaluation_tune.json``.
 
@@ -24,7 +25,7 @@ import numpy as np
 
 from cassandra import config
 from cassandra.data.store import GridStore
-from cassandra.ml import baselines, model_store
+from cassandra.ml import baselines, model_store, warning_model
 from cassandra.ml.features import FeatureBuilder, load_job_age
 from cassandra.ml.forecasters import CANDIDATES, SEED
 from cassandra.ml.metrics import EARLY_MIN, HOT_C, accuracy, warning_scores
@@ -46,6 +47,14 @@ def fit_models(store, builder, p) -> dict:
             settings = model_store.info(f"{family}_h{h}")["settings"]
             models[family, h] = (settings, CANDIDATES[family][settings]().fit(X, ys[h]))
             print(f"fitted {family} h={h} ({settings})", flush=True)
+    rng = np.random.default_rng(SEED)  # same sample as the warning tuning run
+    X, ys = warning_model.dataset(store, builder, p["train_tune"], N_TRAIN, rng, warm_share=0.5)
+    for h in config.HORIZONS_MIN:
+        info = model_store.info(f"warn_h{h}")
+        model = warning_model.CANDIDATES[info["settings"]]().fit(X, ys[h])
+        models["warn", h] = (f"{info['settings']},p>={info['threshold']}", model,
+                             info["threshold"])
+        print(f"fitted warning classifier h={h} ({info['settings']})", flush=True)
     return models
 
 
@@ -54,7 +63,7 @@ def predict_block(store, builder, models, start: int, stop: int) -> dict:
     n_min = stop - start
     names = ["trend", *FAMILIES]
     out = {(n, h): np.full((config.N_NODES, n_min), np.nan, np.float32)
-           for n in names for h in config.HORIZONS_MIN}
+           for n in [*names, "warn"] for h in config.HORIZONS_MIN}
     minutes = np.arange(start, stop)
     for lo in range(0, config.N_NODES, NODE_CHUNK):
         nodes = np.arange(lo, min(lo + NODE_CHUNK, config.N_NODES))
@@ -65,6 +74,8 @@ def predict_block(store, builder, models, start: int, stop: int) -> dict:
             for family in FAMILIES:
                 pred = models[family, h][1].predict(X).astype(np.float32)
                 out[family, h][nodes] = pred.reshape(len(nodes), n_min)
+            prob = models["warn", h][1].predict_proba(X)[:, 1].astype(np.float32)
+            out["warn", h][nodes] = prob.reshape(len(nodes), n_min)
         print(f"predicted nodes {lo}-{nodes[-1]}", flush=True)
     return out
 
@@ -84,7 +95,7 @@ def evaluate() -> dict:
     results = {
         "period": "tune (1-10 January 2022)",
         "commit": git_commit(), "seed": SEED, "train_samples": N_TRAIN,
-        "settings": {f"{f}_h{h}": s for (f, h), (s, _) in models.items()},
+        "settings": {f"{f}_h{h}": m[0] for (f, h), m in models.items()},
         "horizons": {},
     }
     for h in config.HORIZONS_MIN:
@@ -103,6 +114,9 @@ def evaluate() -> dict:
         for name in ("trend", *FAMILIES):
             warn[f"{name} forecast"] = known & (np.nan_to_num(temp + changes[name], nan=-np.inf)
                                                 >= config.THRESHOLD_C)
+        threshold = models["warn", h][2]
+        warn[f"warning classifier (p >= {threshold:.2f})"] = known & (
+            np.nan_to_num(preds["warn", h]) >= threshold)
         warns = {name: warning_scores(w, temp, h) for name, w in warn.items()}
         results["horizons"][str(h)] = {"accuracy": acc, "warnings": warns}
     results["run_seconds"] = round(time.time() - t0)
