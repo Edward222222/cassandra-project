@@ -16,7 +16,34 @@ the commit and seed it was produced with.
 | Forecaster settings tried and chosen | `reports/forecasters_tuning.md` | #3 |
 | Every model and baseline scored on the tuning days | `reports/evaluation_tune.md` (+ `.json`) | #4 |
 | Warning classifier settings, threshold curve and trade-off chart | `reports/warning_tuning.md` (+ `warning_curve.json`, `warning_tradeoff.png`) | #5 |
+| Error analysis: repeat alarms, missed events, false alarms, forecast errors | `reports/error_analysis.md` (+ `.json`, `.png`) | #96 |
 | Experiments to improve the models | added to the evaluation table as each is run | #95 |
+
+## 2026-12-05 (error analysis, experiment 1 of #95)
+- Experiments now run on one branch, `feature/95-experiments`, with one PR per experiment so
+  each attempt is reviewed as it happens (noted in CLAUDE.md).
+- Repeat alarms: 90% of the classifier's alarms come on nodes that were at 75 C in the hour
+  before, i.e. nodes hovering around the limit. If a node only raises a new alarm after 10
+  minutes without a warning, alarms fall from about 1,700 to 440 a day across the fleet
+  (false alarms from about 300 to 76) with the same share right and the same events warned.
+  This belongs in the rule layer (#10), not the model.
+- False alarms are mostly near misses: 77% peaked at 73-75 C within 15 minutes.
+- Missed events (97 of 1,353) are different from warned ones: they start cooler (median
+  63.5 C against 73.0 C fifteen minutes before) and rise fast (median 12 C in 15 minutes)
+  while node power barely changes (median 33 W). Job starts are not the main cause (10% of
+  misses against 14% of warned events). Ten nodes account for 55% of all misses.
+- Forecast errors are largest after big power changes and in a job's first 15 minutes,
+  where the model is barely better than persistence (3.00 against 3.11 C). On idle nodes it
+  is worse than persistence (1.70 against 1.47 C). Error is spread fairly evenly over nodes:
+  the worst 10% of nodes hold 15% of the error.
+- What this suggests for the next experiments, in order:
+  1. Extra inputs (#100): the misses heat fast without a node power change, so GPU-level
+     power and clock speed (Ganglia) and the node's other GPUs are the most direct gap.
+  2. Node behaviour (#101, #98-#99): misses cluster on ten nodes, so per-node information
+     or neighbour and rack effects may explain them.
+  3. Cooling change (#97): cheap to try; not pointed to directly by these results.
+- Next: experiment 2, extra inputs (#100). It needs Ganglia GPU power and clock files and
+  the other GPU temperatures extracted from the archives.
 
 ## 2026-12-04 (warning classifier)
 - The processed data was rebuilt from the raw archives in a fresh environment. The data
