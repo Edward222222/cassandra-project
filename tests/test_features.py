@@ -75,3 +75,15 @@ def test_crossing_label_edges():
     assert targets.will_cross(store, nodes, minutes, 10).tolist() == [0, 1, 1, 0]
     t[1, 75] = np.nan                # a gap in the readings does not hide a later crossing
     assert targets.will_cross(store, nodes[1:2], minutes[1:2], 10).tolist() == [1]
+
+
+def test_crossing_label_at_another_level():
+    """A study can move the threshold: 76 C counts at 75 C but not at 78 C."""
+    store = FakeStore()
+    t = store.grids[config.TARGET]
+    t[2, :] = 60.0
+    t[2, 50] = 76.0
+    t[2, 60] = 79.0
+    nodes, minutes = np.array([2, 2]), np.array([45, 55])
+    assert targets.will_cross(store, nodes, minutes, 10).tolist() == [1, 1]
+    assert targets.will_cross(store, nodes, minutes, 10, level=78).tolist() == [0, 1]
