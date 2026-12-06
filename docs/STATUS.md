@@ -18,7 +18,30 @@ the commit and seed it was produced with.
 | Warning classifier settings, threshold curve and trade-off chart | `reports/warning_tuning.md` (+ `warning_curve.json`, `warning_tradeoff.png`) | #5 |
 | Error analysis: repeat alarms, missed events, false alarms, forecast errors | `reports/error_analysis.md` (+ `.json`, `.png`) | #96 |
 | Threshold study: warnings at 75, 78 and 80 C | `reports/threshold_study.md` (+ `.json`, `.png`) | #109 |
+| More training data: adding September 2021 | `reports/more_data.md` (+ `.json`) | #111 |
 | Experiments to improve the models | added to the evaluation table as each is run | #95 |
+
+## 2026-12-06 (more training data, experiment 3 of #95)
+- September 2021 added to the processed data. It is patchy: 733 of 980 nodes report GPU
+  readings and there is almost no data from 14 to 22 September (50% coverage overall). It is
+  cool (0.07% of minutes at 75 C) and its room air (22.6 C) is closer to the post-November
+  level than to October's.
+- Three versions of the training data scored on the tuning days: October to December
+  (current); September to December with the same 500,000 samples; September to December with
+  a third more samples. 15 minutes ahead:
+  - forecast error 1.030 / 1.033 / 1.030 C;
+  - events warned 93.3% / 93.7% / 94.1%, alarms right 82.0% / 80.7% / 80.4%, false alarms
+    313 / 344 / 351 a day.
+  September makes no meaningful difference to the forecast and slightly raises false alarms.
+- Decision: models keep training from 1 October 2021. September stays in the processed data
+  because it gives the cross-validation (#112) an extra fold (train September, check October).
+- Noise floor: the "current" version differs slightly from `evaluation_tune.md` (e.g. 93.3%
+  against 92.8% events warned, 313 against 298 false alarms a day) because adding September
+  moved the start of the timeline and so changed which minutes the seeded sampler drew. This
+  shows how much results move from sampling alone (about 0.002 C of error, half a point of
+  events warned, about 15 false alarms a day); an experiment has to beat that to count. The
+  cross-validation will make such comparisons firmer.
+- Next: time-series cross-validation (#112).
 
 ## 2026-12-06 (threshold study, experiment 2 of #95)
 - Question: is 75 C the right level to warn about? It was set in Assessment 001 as roughly
