@@ -5,7 +5,8 @@ with access to the project folder and the GitHub repository. Newest first.
 
 | Date | What I asked for | What the AI produced | What I checked or changed | Outcome |
 |---|---|---|---|---|
-| 2026-12-05 | Error analysis (experiment 1) | Analysis of repeat alarms, missed events, false alarms and forecast errors on the tuning days, charts, tests | Review pending | Awaiting review |
+| 2026-12-06 | Threshold study (experiment 2) | Threshold made a setting; classifier retrained and scored at 75, 78 and 80 C; NVIDIA V100 limits checked; reasoning recorded | Review pending | Awaiting review |
+| 2026-12-05 | Error analysis (experiment 1) | Analysis of repeat alarms, missed events, false alarms and forecast errors on the tuning days, charts, tests | Reviewed the PR on GitHub | Merged |
 | 2026-12-04 | Warning classifier | Classifier on crossing labels, threshold choice on the tuning days, trade-off chart, evaluation rows, tests | Reviewed the PR on GitHub | Merged |
 | 2026-12-01 | Evaluation tool | Baselines, accuracy and warning metrics, tuning-day evaluation run, results tables, tests | Reviewed the PR on GitHub | Merged |
 | 2026-11-30 | Temperature forecasters | Sampler, ridge and gradient-boosting models, tuning run, checksum-verified model store, tests | Reviewed the PR on GitHub | Merged |
