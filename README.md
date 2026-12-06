@@ -10,6 +10,13 @@ Built for QMUL IOT6000U *Digital Innovation and Product Development*, Assessment
 public **M100 ExaData** telemetry from CINECA's Marconi100 supercomputer
 ([Borghesi et al., 2023](https://doi.org/10.1038/s41597-023-02174-3)).
 
+## Why 75 °C
+75 °C marks the hottest ~1% of GPU readings. In this data GPUs appear to be held at around
+76-77 °C (crossings fall about tenfold above 77 °C), so 75 °C warns as a GPU approaches that
+level, with a margin below NVIDIA's V100 limits: thermal qualification 80 °C, maximum operating
+83 °C, slowdown 87 °C. Stricter levels (78 °C and 80 °C) were tested and have too few events to
+tune or evaluate reliably; see [`reports/threshold_study.md`](reports/threshold_study.md).
+
 ## Research question
 *To what extent can machine-learning-based thermal prediction support proactive
 workload-management decisions in high-performance computing systems?*

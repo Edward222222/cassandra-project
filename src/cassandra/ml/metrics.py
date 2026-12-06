@@ -36,12 +36,13 @@ def accuracy(pred_change, true_change, now, hot_c: float = HOT_C) -> dict:
 
 
 def warning_scores(warn, temp, horizon: int, quiet: int = QUIET_MIN,
-                   early_min: int = EARLY_MIN) -> dict:
+                   early_min: int = EARLY_MIN, level: float = THRESHOLD_C) -> dict:
     """Score warnings on a block of shape (nodes, minutes).
 
     ``warn`` is True where a model says the node will reach 75 C within ``horizon``
     minutes; warnings while the node is already at 75 C do not count. ``temp`` is
-    the actual GPU temperature on the same block.
+    the actual GPU temperature on the same block. ``level`` is the threshold that
+    defines an event (75 C unless a study changes it).
 
     * Events are threshold crossings after ``quiet`` minutes below 75 C (what
       today's alert fires on), counted only where the ``horizon`` minutes before
@@ -53,7 +54,7 @@ def warning_scores(warn, temp, horizon: int, quiet: int = QUIET_MIN,
       to check are left out.
     """
     temp = np.asarray(temp)
-    hot = np.nan_to_num(temp, nan=-np.inf) >= THRESHOLD_C
+    hot = np.nan_to_num(temp, nan=-np.inf) >= level
     warn = np.asarray(warn, dtype=bool) & ~hot
     n_min = temp.shape[1]
 

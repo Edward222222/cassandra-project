@@ -59,3 +59,10 @@ def test_threshold_alert_at_75_never_warns_in_advance():
     temp = block()
     res = warning_scores(temp >= 75, temp, horizon=10)
     assert res["warned"] == 0 and res["alarms"] == 0
+
+
+def test_events_follow_the_level():
+    temp = block()                           # node 0 at 80 C from minute 30
+    temp[1, 40:43] = 76.0                    # node 1 reaches 76 C only
+    assert warning_scores(np.zeros((2, 60), bool), temp, 10)["events"] == 2
+    assert warning_scores(np.zeros((2, 60), bool), temp, 10, level=78)["events"] == 1
