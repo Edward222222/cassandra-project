@@ -1,0 +1,205 @@
+{
+  "period": "tune (1-10 January 2022)",
+  "commit": "3f031ca",
+  "seed": 42,
+  "horizon_min": 15,
+  "threshold": 0.25,
+  "repeat_alarms": [
+    {
+      "cooldown_min": 0,
+      "alarms": 17141,
+      "alarms_per_day": 1717.678496868476,
+      "right_share": 0.8264395309491862,
+      "false_per_day": 298.12108559498955,
+      "hovering_share": 0.9022227407969197
+    },
+    {
+      "cooldown_min": 10,
+      "alarms": 4368,
+      "alarms_per_day": 437.71189979123176,
+      "right_share": 0.8264652014652014,
+      "false_per_day": 75.95824634655533,
+      "hovering_share": 0.8264652014652014
+    },
+    {
+      "cooldown_min": 30,
+      "alarms": 1820,
+      "alarms_per_day": 182.37995824634658,
+      "right_share": 0.7428571428571429,
+      "false_per_day": 46.897703549060545,
+      "hovering_share": 0.6813186813186813
+    },
+    {
+      "cooldown_min": 60,
+      "alarms": 1029,
+      "alarms_per_day": 103.11482254697286,
+      "right_share": 0.6501457725947521,
+      "false_per_day": 36.07515657620042,
+      "hovering_share": 0.5179786200194364
+    }
+  ],
+  "events": {
+    "warned": {
+      "events": 1256,
+      "median_temp_15_before_c": 73.0,
+      "median_rise_c": 2.3333358764648438,
+      "median_power_jump_w": 0.0,
+      "job_started_in_last_15_min": 0.14410828025477707,
+      "idle_15_min_before": 0.050955414012738856,
+      "reading_missing": 0.0
+    },
+    "missed": {
+      "events": 97,
+      "median_temp_15_before_c": 63.5,
+      "median_rise_c": 12.0,
+      "median_power_jump_w": 33.333343505859375,
+      "job_started_in_last_15_min": 0.10309278350515463,
+      "idle_15_min_before": 0.08247422680412371,
+      "reading_missing": 0.0
+    }
+  },
+  "missed_on_most_affected_10_nodes": 0.5463917525773195,
+  "false_alarms": {
+    "count": 2975,
+    "peak_73_to_75": 0.7673949579831932,
+    "peak_70_to_73": 0.11428571428571428,
+    "peak_below_70": 0.11831932773109244,
+    "hovering_share": 0.5794957983193277
+  },
+  "forecast_errors": {
+    "temperature now": [
+      {
+        "bin": "below 40 C",
+        "share": 0.35078300975505683,
+        "error_c": 0.9480946660041809,
+        "persistence_error_c": 0.992904543876648
+      },
+      {
+        "bin": "40-50 C",
+        "share": 0.40378823696743776,
+        "error_c": 0.9824367761611938,
+        "persistence_error_c": 1.1480660438537598
+      },
+      {
+        "bin": "50-60 C",
+        "share": 0.15461034271172497,
+        "error_c": 1.2309620380401611,
+        "persistence_error_c": 1.2221088409423828
+      },
+      {
+        "bin": "60-70 C",
+        "share": 0.06233287268680575,
+        "error_c": 1.248907446861267,
+        "persistence_error_c": 1.3015152215957642
+      },
+      {
+        "bin": "70 C and above",
+        "share": 0.028485537878974683,
+        "error_c": 1.0659071207046509,
+        "persistence_error_c": 1.1696010828018188
+      }
+    ],
+    "node power change over the last 5 min": [
+      {
+        "bin": "under 50 W",
+        "share": 0.6966399248670861,
+        "error_c": 0.8603423833847046,
+        "persistence_error_c": 0.8701924085617065
+      },
+      {
+        "bin": "50-200 W",
+        "share": 0.24252793093947234,
+        "error_c": 1.2081873416900635,
+        "persistence_error_c": 1.4128106832504272
+      },
+      {
+        "bin": "200-500 W",
+        "share": 0.05694613151619178,
+        "error_c": 2.0982859134674072,
+        "persistence_error_c": 2.546485424041748
+      },
+      {
+        "bin": "500 W or more",
+        "share": 0.0038640703213197146,
+        "error_c": 4.075533866882324,
+        "persistence_error_c": 5.475287914276123
+      }
+    ],
+    "job running for": [
+      {
+        "bin": "started in the last 15 min",
+        "share": 0.044180826454905064,
+        "error_c": 2.999903678894043,
+        "persistence_error_c": 3.1054012775421143
+      },
+      {
+        "bin": "15-60 min",
+        "share": 0.07031345763284863,
+        "error_c": 1.4841444492340088,
+        "persistence_error_c": 1.4414352178573608
+      },
+      {
+        "bin": "1-4 hours",
+        "share": 0.17279619589592177,
+        "error_c": 0.8467950820922852,
+        "persistence_error_c": 0.9573525786399841
+      },
+      {
+        "bin": "over 4 hours",
+        "share": 0.6503275450541965,
+        "error_c": 0.8278068900108337,
+        "persistence_error_c": 0.9525604844093323
+      },
+      {
+        "bin": "no job (idle)",
+        "share": 0.062381974962127995,
+        "error_c": 1.7030583620071411,
+        "persistence_error_c": 1.4717309474945068
+      }
+    ],
+    "time of day (UTC)": [
+      {
+        "bin": "00-04",
+        "share": 0.16511208291208657,
+        "error_c": 0.9802966713905334,
+        "persistence_error_c": 1.074346661567688
+      },
+      {
+        "bin": "04-08",
+        "share": 0.16715779663009728,
+        "error_c": 0.8569566607475281,
+        "persistence_error_c": 1.0026497840881348
+      },
+      {
+        "bin": "08-12",
+        "share": 0.1668391678915433,
+        "error_c": 1.1080584526062012,
+        "persistence_error_c": 1.1741735935211182
+      },
+      {
+        "bin": "12-16",
+        "share": 0.16727158239765624,
+        "error_c": 1.1454662084579468,
+        "persistence_error_c": 1.2111238241195679
+      },
+      {
+        "bin": "16-20",
+        "share": 0.16741910364403922,
+        "error_c": 1.0443687438964844,
+        "persistence_error_c": 1.1035009622573853
+      },
+      {
+        "bin": "20-24",
+        "share": 0.1662002665245774,
+        "error_c": 1.0311516523361206,
+        "persistence_error_c": 1.1254130601882935
+      }
+    ]
+  },
+  "per_node": {
+    "nodes": 979,
+    "median_node_error_c": 1.0173559421950464,
+    "worst_10pct_node_error_c": 1.5053527756953706,
+    "share_of_error_from_worst_10pct_nodes": 0.1462899381139243
+  }
+}
