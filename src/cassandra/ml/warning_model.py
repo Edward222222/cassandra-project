@@ -40,14 +40,15 @@ CANDIDATES = {
 }
 
 
-def dataset(store, builder, period, n, rng, warm_share):
-    """Features and crossing labels for up to ``n`` node-minutes below 75 C."""
+def dataset(store, builder, period, n, rng, warm_share, level: float | None = None):
+    """Features and crossing labels for up to ``n`` node-minutes below ``level`` (75 C)."""
+    level = config.THRESHOLD_C if level is None else level
     nodes, minutes = sample(store, period, n, rng, warm_share)
     now = store.values(config.TARGET, nodes, minutes)
-    below = now < config.THRESHOLD_C
+    below = now < level
     nodes, minutes = nodes[below], minutes[below]
     X = builder.build(nodes, minutes)
-    ys = {h: targets.will_cross(store, nodes, minutes, h) for h in config.HORIZONS_MIN}
+    ys = {h: targets.will_cross(store, nodes, minutes, h, level) for h in config.HORIZONS_MIN}
     return X, ys
 
 
@@ -58,7 +59,7 @@ def f1(precision: float, recall: float) -> float:
 
 
 def threshold_curve(prob: np.ndarray, temp: np.ndarray, horizon: int,
-                    thresholds=THRESHOLDS) -> list[dict]:
+                    thresholds=THRESHOLDS, level: float = config.THRESHOLD_C) -> list[dict]:
     """Warning scores on a (nodes, minutes) block for each probability threshold.
 
     ``f1`` balances the share of events warned against the share of alarms that were
@@ -69,7 +70,7 @@ def threshold_curve(prob: np.ndarray, temp: np.ndarray, horizon: int,
     with warnings.catch_warnings():
         warnings.simplefilter("ignore", RuntimeWarning)
         for t in thresholds:
-            s = warning_scores(known & (np.nan_to_num(prob) >= t), temp, horizon)
+            s = warning_scores(known & (np.nan_to_num(prob) >= t), temp, horizon, level=level)
             curve.append({"threshold": t, **s, "f1": f1(s["precision"], s["warned_share"])})
     return curve
 
