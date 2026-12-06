@@ -18,10 +18,12 @@ def temp_change(store, nodes, minutes, horizon: int) -> np.ndarray:
     return store.values(config.TARGET, nodes, np.asarray(minutes) + horizon) - now
 
 
-def will_cross(store, nodes, minutes, horizon: int) -> np.ndarray:
+def will_cross(store, nodes, minutes, horizon: int, level: float | None = None) -> np.ndarray:
+    """1 where the node is below ``level`` (default 75 C) now and reaches it within ``horizon``."""
+    level = config.THRESHOLD_C if level is None else level
     minutes = np.asarray(minutes)
     now = store.values(config.TARGET, nodes, minutes)
     ahead = np.stack([store.values(config.TARGET, nodes, minutes + k)
                       for k in range(1, horizon + 1)])
-    reaches = (np.nan_to_num(ahead, nan=-np.inf) >= config.THRESHOLD_C).any(axis=0)
-    return (reaches & (np.nan_to_num(now, nan=np.inf) < config.THRESHOLD_C)).astype(np.int8)
+    reaches = (np.nan_to_num(ahead, nan=-np.inf) >= level).any(axis=0)
+    return (reaches & (np.nan_to_num(now, nan=np.inf) < level)).astype(np.int8)

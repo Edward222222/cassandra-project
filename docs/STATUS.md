@@ -17,7 +17,27 @@ the commit and seed it was produced with.
 | Every model and baseline scored on the tuning days | `reports/evaluation_tune.md` (+ `.json`) | #4 |
 | Warning classifier settings, threshold curve and trade-off chart | `reports/warning_tuning.md` (+ `warning_curve.json`, `warning_tradeoff.png`) | #5 |
 | Error analysis: repeat alarms, missed events, false alarms, forecast errors | `reports/error_analysis.md` (+ `.json`, `.png`) | #96 |
+| Threshold study: warnings at 75, 78 and 80 C | `reports/threshold_study.md` (+ `.json`, `.png`) | #109 |
 | Experiments to improve the models | added to the evaluation table as each is run | #95 |
+
+## 2026-12-06 (threshold study, experiment 2 of #95)
+- Question: is 75 C the right level to warn about? It was set in Assessment 001 as roughly
+  the 99th percentile of readings. NVIDIA's V100 limits are higher: thermal qualification
+  80 C, maximum operating 83 C, slowdown 87 C, shutdown 90 C.
+- In the data, GPUs appear to be held at around 76-77 C: monthly crossings at 78 C are about
+  a tenth of those at 75 C (e.g. 354 against 7,936 in March 2022) and 83 C is almost never
+  reached. The cause (cooling or the GPU's own control) cannot be confirmed from this data.
+- The warning classifier was retrained for 78 C and 80 C with the same settings and sample.
+  On the tuning days there are only 43 events at 78 C and 16 at 80 C (1,353 at 75 C), so the
+  stricter results rest on very few events. At 78 C the classifier warned about 33% of events;
+  at 80 C about 81% (13 of 16) with about 3 false alarms a day. A simple alert 5 C below each
+  stricter level is useless: under 1% of its alarms are right.
+- Decision: keep 75 C. It has enough events to tune and evaluate reliably, sits just below the
+  level GPUs are held at, and leaves a margin below the hardware limits. The reasoning is now
+  in `config.py` and the README.
+- The 80 C result is promising but too thin to rely on. The test period has more 80 C events
+  (about 300), so the final run (#103) can report it as a secondary result.
+- Next: extra inputs (#100), which needs Ganglia and extra IPMI files from the archives.
 
 ## 2026-12-05 (error analysis, experiment 1 of #95)
 - Experiments now run on one branch, `feature/95-experiments`, with one PR per experiment so
