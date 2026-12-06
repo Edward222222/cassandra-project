@@ -37,6 +37,9 @@ Existing 75 C threshold alerts stay as backup. Pilot at a live site (Marconi100 
 ## Workflow
 - One branch and one pull request per parent issue (e.g. `feature/10-rule-layer`); one commit
   per sub-issue. Edward reviews and merges every PR; nothing goes to `main` directly.
+- Exception: the #95 experiments share one branch, `feature/95-experiments`, with one PR per
+  experiment, so each attempt is reviewed as it happens. Merge `main` into the branch before
+  starting the next experiment; open the next PR only after the previous one is merged.
 - Each PR: plain-English summary, how it was tested, results if any; updates docs/STATUS.md
   and docs/AI_LOG.md.
 - ML PRs commit code plus small results files (tables, charts, settings + commit hash); trained
