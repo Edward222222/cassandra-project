@@ -30,7 +30,10 @@ METRICS = [
 TARGET = "gpu0_core_temp"
 N_NODES = 980  # node ids 0-979
 
-THRESHOLD_C = 75  # the existing alert level, roughly the 99th percentile of readings
+# Warning level. The hottest ~1% of GPU readings, just below the ~76-77 C that GPUs are held
+# at in this data, with a margin below NVIDIA's V100 limits (thermal qualification 80 C, maximum
+# operating 83 C, slowdown 87 C). Stricter levels were tested: reports/threshold_study.md.
+THRESHOLD_C = 75
 HORIZONS_MIN = (5, 10, 15)  # forecast horizons, minutes ahead
 
 # Chronological split: never random, never tuned on the test months.

@@ -1,0 +1,282 @@
+{
+  "commit": "52f70bf",
+  "seed": 42,
+  "settings": "lr=0.05,leaves=63",
+  "monthly_events": {
+    "75": [
+      3220,
+      6079,
+      5000,
+      3950,
+      4628,
+      7936
+    ],
+    "78": [
+      651,
+      1087,
+      558,
+      148,
+      280,
+      354
+    ],
+    "80": [
+      336,
+      500,
+      517,
+      140,
+      73,
+      169
+    ]
+  },
+  "levels": {
+    "75": {
+      "5": {
+        "training_positives": 10661,
+        "chosen": {
+          "threshold": 0.04,
+          "events": 1354,
+          "warned": 1277,
+          "warned_share": 0.9431314623338257,
+          "warned_early_share": 0.7732644017725259,
+          "median_lead_min": 5.0,
+          "alarms": 18401,
+          "correct_alarms": 10317,
+          "precision": 0.5606760502146623,
+          "false_alarms_per_day": 810.0876826722339,
+          "f1": 0.7032698250567595
+        },
+        "baseline": {
+          "events": 1354,
+          "warned": 1261,
+          "warned_share": 0.931314623338257,
+          "warned_early_share": 0.7518463810930576,
+          "median_lead_min": 5.0,
+          "alarms": 27996,
+          "correct_alarms": 10979,
+          "precision": 0.39216316616659525,
+          "false_alarms_per_day": 1705.2526096033405
+        }
+      },
+      "10": {
+        "training_positives": 14342,
+        "chosen": {
+          "threshold": 0.15,
+          "events": 1354,
+          "warned": 1274,
+          "warned_share": 0.9409158050221565,
+          "warned_early_share": 0.8146233382570163,
+          "median_lead_min": 10.0,
+          "alarms": 17864,
+          "correct_alarms": 13714,
+          "precision": 0.7676892073443797,
+          "false_alarms_per_day": 415.86638830897704,
+          "f1": 0.8455212331781469
+        },
+        "baseline": {
+          "events": 1354,
+          "warned": 1269,
+          "warned_share": 0.9372230428360414,
+          "warned_early_share": 0.8412112259970458,
+          "median_lead_min": 10.0,
+          "alarms": 27987,
+          "correct_alarms": 14258,
+          "precision": 0.5094508164504948,
+          "false_alarms_per_day": 1375.7661795407098
+        }
+      },
+      "15": {
+        "training_positives": 15826,
+        "chosen": {
+          "threshold": 0.25,
+          "events": 1353,
+          "warned": 1256,
+          "warned_share": 0.9283074648928308,
+          "warned_early_share": 0.8181818181818182,
+          "median_lead_min": 15.0,
+          "alarms": 17144,
+          "correct_alarms": 14166,
+          "precision": 0.8262949136724218,
+          "false_alarms_per_day": 298.42171189979126,
+          "f1": 0.8743356853218354
+        },
+        "baseline": {
+          "events": 1353,
+          "warned": 1270,
+          "warned_share": 0.9386548410938654,
+          "warned_early_share": 0.8514412416851441,
+          "median_lead_min": 15.0,
+          "alarms": 27975,
+          "correct_alarms": 14761,
+          "precision": 0.5276496872207328,
+          "false_alarms_per_day": 1324.15866388309
+        }
+      }
+    },
+    "78": {
+      "5": {
+        "training_positives": 910,
+        "chosen": {
+          "threshold": 0.7,
+          "events": 43,
+          "warned": 13,
+          "warned_share": 0.3023255813953488,
+          "warned_early_share": 0.06976744186046512,
+          "median_lead_min": 3.0,
+          "alarms": 122,
+          "correct_alarms": 85,
+          "precision": 0.6967213114754098,
+          "false_alarms_per_day": 3.7077244258872653,
+          "f1": 0.4216752528143484
+        },
+        "baseline": {
+          "events": 43,
+          "warned": 23,
+          "warned_share": 0.5348837209302325,
+          "warned_early_share": 0.46511627906976744,
+          "median_lead_min": 5.0,
+          "alarms": 12363,
+          "correct_alarms": 74,
+          "precision": 0.0059856022001132415,
+          "false_alarms_per_day": 1231.4655532359081
+        }
+      },
+      "10": {
+        "training_positives": 1203,
+        "chosen": {
+          "threshold": 0.6,
+          "events": 43,
+          "warned": 15,
+          "warned_share": 0.3488372093023256,
+          "warned_early_share": 0.27906976744186046,
+          "median_lead_min": 8.0,
+          "alarms": 141,
+          "correct_alarms": 91,
+          "precision": 0.6453900709219859,
+          "false_alarms_per_day": 5.010438413361169,
+          "f1": 0.45288652952886527
+        },
+        "baseline": {
+          "events": 43,
+          "warned": 23,
+          "warned_share": 0.5348837209302325,
+          "warned_early_share": 0.46511627906976744,
+          "median_lead_min": 10.0,
+          "alarms": 12358,
+          "correct_alarms": 83,
+          "precision": 0.006716297135458812,
+          "false_alarms_per_day": 1230.0626304801672
+        }
+      },
+      "15": {
+        "training_positives": 1413,
+        "chosen": {
+          "threshold": 0.85,
+          "events": 43,
+          "warned": 14,
+          "warned_share": 0.32558139534883723,
+          "warned_early_share": 0.20930232558139536,
+          "median_lead_min": 5.5,
+          "alarms": 123,
+          "correct_alarms": 95,
+          "precision": 0.7723577235772358,
+          "false_alarms_per_day": 2.805845511482255,
+          "f1": 0.4580678491475805
+        },
+        "baseline": {
+          "events": 43,
+          "warned": 23,
+          "warned_share": 0.5348837209302325,
+          "warned_early_share": 0.46511627906976744,
+          "median_lead_min": 13.0,
+          "alarms": 12354,
+          "correct_alarms": 90,
+          "precision": 0.007285089849441476,
+          "false_alarms_per_day": 1228.9603340292276
+        }
+      }
+    },
+    "80": {
+      "5": {
+        "training_positives": 749,
+        "chosen": {
+          "threshold": 0.1,
+          "events": 16,
+          "warned": 12,
+          "warned_share": 0.75,
+          "warned_early_share": 0.5625,
+          "median_lead_min": 5.0,
+          "alarms": 151,
+          "correct_alarms": 99,
+          "precision": 0.6556291390728477,
+          "false_alarms_per_day": 5.210855949895616,
+          "f1": 0.6996466431095406
+        },
+        "baseline": {
+          "events": 16,
+          "warned": 15,
+          "warned_share": 0.9375,
+          "warned_early_share": 0.6875,
+          "median_lead_min": 5.0,
+          "alarms": 14238,
+          "correct_alarms": 92,
+          "precision": 0.0064615816828206205,
+          "false_alarms_per_day": 1417.5532359081421
+        }
+      },
+      "10": {
+        "training_positives": 982,
+        "chosen": {
+          "threshold": 0.1,
+          "events": 16,
+          "warned": 13,
+          "warned_share": 0.8125,
+          "warned_early_share": 0.5625,
+          "median_lead_min": 10.0,
+          "alarms": 154,
+          "correct_alarms": 112,
+          "precision": 0.7272727272727273,
+          "false_alarms_per_day": 4.208768267223382,
+          "f1": 0.7675276752767528
+        },
+        "baseline": {
+          "events": 16,
+          "warned": 15,
+          "warned_share": 0.9375,
+          "warned_early_share": 0.8125,
+          "median_lead_min": 10.0,
+          "alarms": 14237,
+          "correct_alarms": 105,
+          "precision": 0.007375149258973098,
+          "false_alarms_per_day": 1416.150313152401
+        }
+      },
+      "15": {
+        "training_positives": 1117,
+        "chosen": {
+          "threshold": 0.15,
+          "events": 16,
+          "warned": 13,
+          "warned_share": 0.8125,
+          "warned_early_share": 0.5625,
+          "median_lead_min": 14.0,
+          "alarms": 141,
+          "correct_alarms": 114,
+          "precision": 0.8085106382978723,
+          "false_alarms_per_day": 2.7056367432150314,
+          "f1": 0.8105004101722724
+        },
+        "baseline": {
+          "events": 16,
+          "warned": 15,
+          "warned_share": 0.9375,
+          "warned_early_share": 0.8125,
+          "median_lead_min": 14.0,
+          "alarms": 14236,
+          "correct_alarms": 109,
+          "precision": 0.007656645125035122,
+          "false_alarms_per_day": 1415.6492693110647
+        }
+      }
+    }
+  }
+}
