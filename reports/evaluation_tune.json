@@ -1,6 +1,6 @@
 {
   "period": "tune (1-10 January 2022)",
-  "commit": "ccac55f",
+  "commit": "afe28a3",
   "seed": 42,
   "train_samples": 500000,
   "settings": {
