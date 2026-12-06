@@ -19,7 +19,29 @@ the commit and seed it was produced with.
 | Error analysis: repeat alarms, missed events, false alarms, forecast errors | `reports/error_analysis.md` (+ `.json`, `.png`) | #96 |
 | Threshold study: warnings at 75, 78 and 80 C | `reports/threshold_study.md` (+ `.json`, `.png`) | #109 |
 | More training data: adding September 2021 | `reports/more_data.md` (+ `.json`) | #111 |
+| Time-series cross-validation: four folds, warnings pooled at 75, 78 and 80 C | `reports/cross_validation.md` (+ `.json`, `.png`) | #112 |
 | Experiments to improve the models | added to the evaluation table as each is run | #95 |
+
+## 2026-12-06 (time-series cross-validation, experiment 4 of #95)
+- Four folds, each training fresh models on earlier months and checking a later month:
+  September -> October, October -> November, October-November -> December, October-December
+  -> 1-10 January. 102 days checked in all, against 10 on the tuning days alone. Warning
+  counts are added up across folds and the threshold chosen on the pooled results.
+- 15 minutes ahead, pooled:
+  - 75 C (15,626 events): classifier warns 82.9% of events with 80.6% of alarms right and
+    264 false alarms a day; the alert at 70 C warns 80.0% with 55.0% right and 930 a day.
+  - 78 C (2,337 events): classifier 56.4% warned, 65.5% right; alert at 73 C 51.1%, 9.0%.
+  - 80 C (1,367 events): classifier 64.6% warned, 68.9% right; alert at 75 C warns more
+    (70.4%) but only 6.6% of its alarms are right.
+- At 75 C the classifier is steady across folds (76-84% of alarms right). Fold 1, trained on
+  patchy September alone, warns least (68.7%); folds after the cooling change warn ~90%.
+  The forecast beats persistence in folds 2-4 but not fold 1 (1.295 against 1.213 C).
+- The pooled best threshold at 75 C is 0.35, against 0.25 chosen on the tuning days alone;
+  10 days were too few to pin it down. 78 and 80 C still warn far fewer events than 75 C.
+- Proposed: 75 C stays the warning level, and the threshold for the final model (#103) is taken
+  from the pooled curve rather than the tuning days.
+- Commit references in the earlier results files updated.
+- Next: extra GPU inputs (#100).
 
 ## 2026-12-06 (more training data, experiment 3 of #95)
 - September 2021 added to the processed data. It is patchy: 733 of 980 nodes report GPU

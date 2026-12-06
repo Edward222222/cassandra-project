@@ -1,6 +1,6 @@
 {
   "period": "tune (1-10 January 2022)",
-  "commit": "3f031ca",
+  "commit": "49720ac",
   "seed": 42,
   "horizon_min": 15,
   "threshold": 0.25,
