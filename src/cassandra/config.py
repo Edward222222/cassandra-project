@@ -15,7 +15,7 @@ import pandas as pd
 REPO_ROOT = Path(__file__).resolve().parents[2]
 
 # Months used by the project, oldest first (YY-MM, as in the archive folder names)
-MONTHS = ["21-10", "21-11", "21-12", "22-01", "22-02", "22-03"]
+MONTHS = ["21-09", "21-10", "21-11", "21-12", "22-01", "22-02", "22-03"]
 
 # Node-level IPMI sensors used by the forecaster
 METRICS = [

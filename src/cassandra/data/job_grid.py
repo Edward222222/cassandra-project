@@ -73,12 +73,13 @@ def alignment_check(store: GridStore, jn: pd.DataFrame, n_sample: int = 100, see
 def summary(jobs: pd.DataFrame, jn: pd.DataFrame, check: dict) -> str:
     started = jobs["nodes"].map(len) > 0
     wait = (jobs["start_time"] - jobs["submit_time"]) / pd.Timedelta(minutes=1)
+    first, last = config.month_start(config.MONTHS[0]), config.month_start(config.MONTHS[-1])
     month = jobs["submit_time"].dt.strftime("%Y-%m").where(
-        jobs["submit_time"] >= config.TRAIN_START, "before 2021-10")
+        jobs["submit_time"] >= first, f"before {first:%Y-%m}")
     lines = [
         "# Job table summary",
         "",
-        f"{len(jobs):,} jobs submitted October 2021 to March 2022 "
+        f"{len(jobs):,} jobs submitted {first:%B %Y} to {last:%B %Y} "
         f"({jobs['user'].nunique():,} distinct users, pseudonymised).",
         "",
         "| Submitted | Jobs | Ran on nodes | Median wait (min) | 90th percentile wait (min) |",
@@ -90,7 +91,7 @@ def summary(jobs: pd.DataFrame, jn: pd.DataFrame, check: dict) -> str:
                      f"{w.median():.0f} | {w.quantile(0.9):.0f} |")
     lines += [
         "",
-        "Jobs submitted before October 2021 appear because they ran during the period; a few",
+        f"Jobs submitted before {first:%B %Y} appear because they ran during the period; a few",
         "were held in the queue for months, which is why their waits are so long.",
         "",
         "## Alignment check (100 random nodes, whole period)",
