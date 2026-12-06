@@ -5,6 +5,7 @@ with at least one reading. Hot = GPU 0 at or above 75 C. Events = threshold cros
 
 | Month | Split | GPU temp coverage | Lowest metric coverage | Hot minutes | Nodes reaching 75 C | Threshold events |
 |---|---|---|---|---|---|---|
+| 2021-09 | train | 49.7% | p0_core0_temp 27.0% | 0.07% | 201 | 2,200 |
 | 2021-10 | train | 73.9% | p0_core0_temp 38.3% | 0.31% | 251 | 3,220 |
 | 2021-11 | train | 99.2% | p0_core0_temp 39.8% | 0.42% | 353 | 6,079 |
 | 2021-12 | train | 99.8% | p0_core0_temp 40.1% | 1.57% | 416 | 5,000 |
