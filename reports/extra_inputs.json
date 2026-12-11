@@ -1,0 +1,873 @@
+{
+  "commit": "1f6b263",
+  "seed": 42,
+  "horizon_min": 15,
+  "level_c": 75,
+  "extra_features": {
+    "other_gpu_max": "Hottest of the node's other three GPUs now (C)",
+    "other_gpu_mean": "Average of the node's other three GPUs now (C)",
+    "other_gpu_max_d5": "Change in the hottest other GPU over the last 5 min",
+    "mem_temp": "GPU 0 memory temperature now (C)",
+    "mem_temp_d5": "Change in GPU 0 memory temperature over the last 5 min",
+    "gpu_power": "GPU 0 power now (W)",
+    "gpu_power_d1": "Change in GPU 0 power over the last 1 min",
+    "gpu_power_d5": "Change in GPU 0 power over the last 5 min",
+    "gpu_power_mean5": "Average GPU 0 power over the last 5 min",
+    "gpu_clock": "GPU 0 clock speed now (MHz)",
+    "gpu_clock_d5": "Change in GPU 0 clock speed over the last 5 min",
+    "gpus_power": "Power of all four GPUs together now (W)"
+  },
+  "folds": {
+    "fold 1": {
+      "days": 30.979166666666668,
+      "gpu_power_coverage": 0.9899868051964994,
+      "versions": {
+        "current": {
+          "forecast": {
+            "error_c": 1.2951821862668915,
+            "error_hot_c": 4.760351899094624,
+            "hot_share": 0.00934269715275349,
+            "samples": 32256638
+          }
+        },
+        "extra": {
+          "forecast": {
+            "error_c": 1.3058580732264091,
+            "error_hot_c": 4.9582686661687125,
+            "hot_share": 0.00934269715275349,
+            "samples": 32256638
+          }
+        }
+      }
+    },
+    "fold 2": {
+      "days": 29.979166666666668,
+      "gpu_power_coverage": 0.8933080497929903,
+      "versions": {
+        "current": {
+          "forecast": {
+            "error_c": 1.3986228993210414,
+            "error_hot_c": 3.320024592145127,
+            "hot_share": 0.010312400044987804,
+            "samples": 41931364
+          }
+        },
+        "extra": {
+          "forecast": {
+            "error_c": 1.4074461149832742,
+            "error_hot_c": 3.647407177536825,
+            "hot_share": 0.010312400044987804,
+            "samples": 41931364
+          }
+        }
+      }
+    },
+    "fold 3": {
+      "days": 30.979166666666668,
+      "gpu_power_coverage": 0.9943572223406844,
+      "versions": {
+        "current": {
+          "forecast": {
+            "error_c": 1.1710266613597837,
+            "error_hot_c": 1.6935942438921952,
+            "hot_share": 0.028397117258828663,
+            "samples": 43595728
+          }
+        },
+        "extra": {
+          "forecast": {
+            "error_c": 1.1712380820437844,
+            "error_hot_c": 1.646643793734392,
+            "hot_share": 0.028397117258828663,
+            "samples": 43595728
+          }
+        }
+      }
+    },
+    "fold 4": {
+      "days": 9.979166666666666,
+      "gpu_power_coverage": 0.9958627580683722,
+      "versions": {
+        "current": {
+          "forecast": {
+            "error_c": 1.0298700026072052,
+            "error_hot_c": 1.1563412714374268,
+            "hot_share": 0.028492470805766907,
+            "samples": 13991205
+          }
+        },
+        "extra": {
+          "forecast": {
+            "error_c": 1.0223355130511336,
+            "error_hot_c": 1.1349633899400042,
+            "hot_share": 0.028492470805766907,
+            "samples": 13991205
+          }
+        }
+      }
+    }
+  },
+  "pooled": {
+    "current": {
+      "curve": [
+        {
+          "threshold": 0.02,
+          "events": 15626,
+          "warned": 14955,
+          "alarms": 209086,
+          "correct_alarms": 105429,
+          "warned_early": 13637,
+          "false_alarms": 103657,
+          "warned_share": 0.9570587482401126,
+          "warned_early_share": 0.872712146422629,
+          "precision": 0.5042374907932621,
+          "false_alarms_per_day": 1017.0760425183973,
+          "f1": 0.6604888028365244
+        },
+        {
+          "threshold": 0.04,
+          "events": 15626,
+          "warned": 14682,
+          "alarms": 180979,
+          "correct_alarms": 106568,
+          "warned_early": 13276,
+          "false_alarms": 74411,
+          "warned_share": 0.9395878663765519,
+          "warned_early_share": 0.849609624984001,
+          "precision": 0.5888417993247835,
+          "false_alarms_per_day": 730.1161079313164,
+          "f1": 0.7239699964957566
+        },
+        {
+          "threshold": 0.06,
+          "events": 15626,
+          "warned": 14452,
+          "alarms": 169877,
+          "correct_alarms": 107165,
+          "warned_early": 12994,
+          "false_alarms": 62712,
+          "warned_share": 0.9248688083962626,
+          "warned_early_share": 0.8315627799820812,
+          "precision": 0.6308387833550156,
+          "false_alarms_per_day": 615.3262469337694,
+          "f1": 0.7500678365847822
+        },
+        {
+          "threshold": 0.08,
+          "events": 15626,
+          "warned": 14300,
+          "alarms": 162514,
+          "correct_alarms": 107635,
+          "warned_early": 12794,
+          "false_alarms": 54879,
+          "warned_share": 0.9151414309484193,
+          "warned_early_share": 0.8187635991296557,
+          "precision": 0.6623121700284283,
+          "false_alarms_per_day": 538.4693376941946,
+          "f1": 0.768465464390245
+        },
+        {
+          "threshold": 0.1,
+          "events": 15626,
+          "warned": 14178,
+          "alarms": 157371,
+          "correct_alarms": 108136,
+          "warned_early": 12620,
+          "false_alarms": 49235,
+          "warned_share": 0.9073339306284398,
+          "warned_early_share": 0.8076283117880456,
+          "precision": 0.6871405786326579,
+          "false_alarms_per_day": 483.09076042518393,
+          "f1": 0.7820331507137019
+        },
+        {
+          "threshold": 0.15,
+          "events": 15626,
+          "warned": 13877,
+          "alarms": 149632,
+          "correct_alarms": 109173,
+          "warned_early": 12267,
+          "false_alarms": 40459,
+          "warned_share": 0.8880711634455395,
+          "warned_early_share": 0.7850377575835147,
+          "precision": 0.7296099764756202,
+          "false_alarms_per_day": 396.9811937857727,
+          "f1": 0.8010794768884496
+        },
+        {
+          "threshold": 0.2,
+          "events": 15626,
+          "warned": 13637,
+          "alarms": 145337,
+          "correct_alarms": 110106,
+          "warned_early": 11975,
+          "false_alarms": 35231,
+          "warned_share": 0.872712146422629,
+          "warned_early_share": 0.7663509535389735,
+          "precision": 0.7575909782092654,
+          "false_alarms_per_day": 345.68438266557644,
+          "f1": 0.8110870165359095
+        },
+        {
+          "threshold": 0.25,
+          "events": 15626,
+          "warned": 13397,
+          "alarms": 142607,
+          "correct_alarms": 111017,
+          "warned_early": 11694,
+          "false_alarms": 31590,
+          "warned_share": 0.8573531293997184,
+          "warned_early_share": 0.7483681044413157,
+          "precision": 0.7784821221959651,
+          "false_alarms_per_day": 309.9591169255928,
+          "f1": 0.8160162620231993
+        },
+        {
+          "threshold": 0.3,
+          "events": 15626,
+          "warned": 13171,
+          "alarms": 140640,
+          "correct_alarms": 111605,
+          "warned_early": 11456,
+          "false_alarms": 29035,
+          "warned_share": 0.8428900550364776,
+          "warned_early_share": 0.7331370792269295,
+          "precision": 0.7935509101251422,
+          "false_alarms_per_day": 284.88961569910055,
+          "f1": 0.8174766881902982
+        },
+        {
+          "threshold": 0.35,
+          "events": 15626,
+          "warned": 12960,
+          "alarms": 139053,
+          "correct_alarms": 112125,
+          "warned_early": 11205,
+          "false_alarms": 26928,
+          "warned_share": 0.8293869192371688,
+          "warned_early_share": 0.7170741072571355,
+          "precision": 0.8063472201247006,
+          "false_alarms_per_day": 264.21586263286997,
+          "f1": 0.8177048098972635
+        },
+        {
+          "threshold": 0.4,
+          "events": 15626,
+          "warned": 12706,
+          "alarms": 137367,
+          "correct_alarms": 112515,
+          "warned_early": 10957,
+          "false_alarms": 24852,
+          "warned_share": 0.8131319595545885,
+          "warned_early_share": 0.701203123000128,
+          "precision": 0.8190831859180152,
+          "false_alarms_per_day": 243.84627964022894,
+          "f1": 0.8160967233408264
+        },
+        {
+          "threshold": 0.45,
+          "events": 15626,
+          "warned": 12423,
+          "alarms": 135606,
+          "correct_alarms": 112782,
+          "warned_early": 10695,
+          "false_alarms": 22824,
+          "warned_share": 0.7950211186484065,
+          "warned_early_share": 0.6844361960834506,
+          "precision": 0.8316888633246317,
+          "false_alarms_per_day": 223.9476696647588,
+          "f1": 0.8129417263251656
+        },
+        {
+          "threshold": 0.5,
+          "events": 15626,
+          "warned": 12065,
+          "alarms": 133757,
+          "correct_alarms": 112782,
+          "warned_early": 10364,
+          "false_alarms": 20975,
+          "warned_share": 0.7721105849225649,
+          "warned_early_share": 0.6632535517726865,
+          "precision": 0.8431857771929694,
+          "false_alarms_per_day": 205.80539656582175,
+          "f1": 0.8060844794749632
+        },
+        {
+          "threshold": 0.55,
+          "events": 15626,
+          "warned": 11719,
+          "alarms": 131579,
+          "correct_alarms": 112659,
+          "warned_early": 10033,
+          "false_alarms": 18920,
+          "warned_share": 0.749968002047869,
+          "warned_early_share": 0.6420709074619224,
+          "precision": 0.856208057516777,
+          "false_alarms_per_day": 185.64186426819296,
+          "f1": 0.7995744207608139
+        },
+        {
+          "threshold": 0.6,
+          "events": 15626,
+          "warned": 11261,
+          "alarms": 129052,
+          "correct_alarms": 112303,
+          "warned_early": 9654,
+          "false_alarms": 16749,
+          "warned_share": 0.7206578778958147,
+          "warned_early_share": 0.6178164597465762,
+          "precision": 0.8702151070886155,
+          "false_alarms_per_day": 164.34014717906786,
+          "f1": 0.7884065897234386
+        },
+        {
+          "threshold": 0.65,
+          "events": 15626,
+          "warned": 10745,
+          "alarms": 126589,
+          "correct_alarms": 111879,
+          "warned_early": 9230,
+          "false_alarms": 14710,
+          "warned_share": 0.6876359912965571,
+          "warned_early_share": 0.5906821963394343,
+          "precision": 0.8837971703702533,
+          "false_alarms_per_day": 144.33360588716272,
+          "f1": 0.773473232177466
+        },
+        {
+          "threshold": 0.7,
+          "events": 15626,
+          "warned": 10158,
+          "alarms": 123721,
+          "correct_alarms": 111052,
+          "warned_early": 8732,
+          "false_alarms": 12669,
+          "warned_share": 0.6500703954946884,
+          "warned_early_share": 0.5588122360168949,
+          "precision": 0.8976002457141472,
+          "false_alarms_per_day": 124.3074407195421,
+          "f1": 0.7540407257086296
+        },
+        {
+          "threshold": 0.75,
+          "events": 15626,
+          "warned": 9439,
+          "alarms": 120635,
+          "correct_alarms": 109816,
+          "warned_early": 8186,
+          "false_alarms": 10819,
+          "warned_share": 0.6040573403302189,
+          "warned_early_share": 0.5238704722897735,
+          "precision": 0.9103162432129979,
+          "false_alarms_per_day": 106.15535568274734,
+          "f1": 0.726218701528146
+        },
+        {
+          "threshold": 0.8,
+          "events": 15626,
+          "warned": 8620,
+          "alarms": 117058,
+          "correct_alarms": 108158,
+          "warned_early": 7523,
+          "false_alarms": 8900,
+          "warned_share": 0.5516446947395367,
+          "warned_early_share": 0.4814411877639831,
+          "precision": 0.9239693143569854,
+          "false_alarms_per_day": 87.32624693376941,
+          "f1": 0.6908348216065464
+        },
+        {
+          "threshold": 0.85,
+          "events": 15626,
+          "warned": 7575,
+          "alarms": 112168,
+          "correct_alarms": 105182,
+          "warned_early": 6730,
+          "false_alarms": 6986,
+          "warned_share": 0.4847689747856137,
+          "warned_early_share": 0.4306924356841162,
+          "precision": 0.9377184223664503,
+          "false_alarms_per_day": 68.54619787408012,
+          "f1": 0.6391294561319378
+        },
+        {
+          "threshold": 0.9,
+          "events": 15626,
+          "warned": 6214,
+          "alarms": 103960,
+          "correct_alarms": 99159,
+          "warned_early": 5617,
+          "false_alarms": 4801,
+          "warned_share": 0.39767054908485855,
+          "warned_early_share": 0.3594649942403686,
+          "precision": 0.9538187764524817,
+          "false_alarms_per_day": 47.10711365494685,
+          "f1": 0.5613150313392195
+        },
+        {
+          "threshold": 0.95,
+          "events": 15626,
+          "warned": 4277,
+          "alarms": 83105,
+          "correct_alarms": 80810,
+          "warned_early": 3892,
+          "false_alarms": 2295,
+          "warned_share": 0.2737104825291181,
+          "warned_early_share": 0.24907205938819915,
+          "precision": 0.972384333072619,
+          "false_alarms_per_day": 22.518397383483236,
+          "f1": 0.4271774212952439
+        }
+      ],
+      "chosen": {
+        "threshold": 0.35,
+        "events": 15626,
+        "warned": 12960,
+        "alarms": 139053,
+        "correct_alarms": 112125,
+        "warned_early": 11205,
+        "false_alarms": 26928,
+        "warned_share": 0.8293869192371688,
+        "warned_early_share": 0.7170741072571355,
+        "precision": 0.8063472201247006,
+        "false_alarms_per_day": 264.21586263286997,
+        "f1": 0.8177048098972635
+      },
+      "per_fold": {
+        "fold 1": {
+          "threshold": 0.35,
+          "events": 3218,
+          "warned": 2212,
+          "warned_share": 0.6873834679925419,
+          "warned_early_share": 0.5540708514605345,
+          "median_lead_min": 14.0,
+          "alarms": 23903,
+          "correct_alarms": 18192,
+          "precision": 0.7610760155629,
+          "false_alarms_per_day": 184.34969737726965,
+          "f1": 0.7223551323636974
+        },
+        "fold 2": {
+          "threshold": 0.35,
+          "events": 6077,
+          "warned": 5057,
+          "warned_share": 0.8321540233667928,
+          "warned_early_share": 0.7386868520651637,
+          "median_lead_min": 15.0,
+          "alarms": 41951,
+          "correct_alarms": 33177,
+          "precision": 0.7908512311983028,
+          "false_alarms_per_day": 292.66990965948577,
+          "f1": 0.8109770835000754
+        },
+        "fold 3": {
+          "threshold": 0.35,
+          "events": 4978,
+          "warned": 4483,
+          "warned_share": 0.9005624748895139,
+          "warned_early_share": 0.7798312575331459,
+          "median_lead_min": 14.0,
+          "alarms": 56020,
+          "correct_alarms": 46419,
+          "precision": 0.8286147804355587,
+          "false_alarms_per_day": 309.91795561533286,
+          "f1": 0.863091826012706
+        },
+        "fold 4": {
+          "threshold": 0.35,
+          "events": 1353,
+          "warned": 1208,
+          "warned_share": 0.8928307464892831,
+          "warned_early_share": 0.7767923133776792,
+          "median_lead_min": 14.0,
+          "alarms": 17179,
+          "correct_alarms": 14337,
+          "precision": 0.834565457826416,
+          "false_alarms_per_day": 284.7933194154489,
+          "f1": 0.8627154544437681
+        }
+      }
+    },
+    "extra": {
+      "curve": [
+        {
+          "threshold": 0.02,
+          "events": 15626,
+          "warned": 14998,
+          "alarms": 208648,
+          "correct_alarms": 105945,
+          "warned_early": 13661,
+          "false_alarms": 102703,
+          "warned_share": 0.959810572123384,
+          "warned_early_share": 0.87424804812492,
+          "precision": 0.5077690656033128,
+          "false_alarms_per_day": 1007.7154538021259,
+          "f1": 0.6641712719838537
+        },
+        {
+          "threshold": 0.04,
+          "events": 15626,
+          "warned": 14757,
+          "alarms": 181628,
+          "correct_alarms": 107123,
+          "warned_early": 13315,
+          "false_alarms": 74505,
+          "warned_share": 0.9443875591962114,
+          "warned_early_share": 0.852105465250224,
+          "precision": 0.5897934239214218,
+          "false_alarms_per_day": 731.0384300899427,
+          "f1": 0.7261119492111714
+        },
+        {
+          "threshold": 0.06,
+          "events": 15626,
+          "warned": 14578,
+          "alarms": 169566,
+          "correct_alarms": 107786,
+          "warned_early": 13024,
+          "false_alarms": 61780,
+          "warned_share": 0.9329322923332907,
+          "warned_early_share": 0.833482657109945,
+          "precision": 0.635658091834448,
+          "false_alarms_per_day": 606.181520850368,
+          "f1": 0.7561259672900063
+        },
+        {
+          "threshold": 0.08,
+          "events": 15626,
+          "warned": 14414,
+          "alarms": 161668,
+          "correct_alarms": 108230,
+          "warned_early": 12793,
+          "false_alarms": 53438,
+          "warned_share": 0.9224369640343018,
+          "warned_early_share": 0.8186996032253936,
+          "precision": 0.6694583962194126,
+          "false_alarms_per_day": 524.3303352412102,
+          "f1": 0.7758464356067799
+        },
+        {
+          "threshold": 0.1,
+          "events": 15626,
+          "warned": 14263,
+          "alarms": 156350,
+          "correct_alarms": 108637,
+          "warned_early": 12628,
+          "false_alarms": 47713,
+          "warned_share": 0.9127735824907206,
+          "warned_early_share": 0.8081402790221426,
+          "precision": 0.6948321074512313,
+          "false_alarms_per_day": 468.1569910057236,
+          "f1": 0.789029792462029
+        },
+        {
+          "threshold": 0.15,
+          "events": 15626,
+          "warned": 13965,
+          "alarms": 148136,
+          "correct_alarms": 109514,
+          "warned_early": 12252,
+          "false_alarms": 38622,
+          "warned_share": 0.8937028030206067,
+          "warned_early_share": 0.7840778190195827,
+          "precision": 0.7392801209699196,
+          "false_alarms_per_day": 378.95666394112834,
+          "f1": 0.8091899879928731
+        },
+        {
+          "threshold": 0.2,
+          "events": 15626,
+          "warned": 13697,
+          "alarms": 144023,
+          "correct_alarms": 110322,
+          "warned_early": 11936,
+          "false_alarms": 33701,
+          "warned_share": 0.8765519006783565,
+          "warned_early_share": 0.7638551132727506,
+          "precision": 0.7660026523541379,
+          "false_alarms_per_day": 330.67211774325426,
+          "f1": 0.8175571150511418
+        },
+        {
+          "threshold": 0.25,
+          "events": 15626,
+          "warned": 13485,
+          "alarms": 141600,
+          "correct_alarms": 111130,
+          "warned_early": 11675,
+          "false_alarms": 30470,
+          "warned_share": 0.8629847689747856,
+          "warned_early_share": 0.7471521822603353,
+          "precision": 0.7848163841807909,
+          "false_alarms_per_day": 298.96974652493867,
+          "f1": 0.822046500808512
+        },
+        {
+          "threshold": 0.3,
+          "events": 15626,
+          "warned": 13257,
+          "alarms": 139943,
+          "correct_alarms": 111923,
+          "warned_early": 11446,
+          "false_alarms": 28020,
+          "warned_share": 0.8483937028030206,
+          "warned_early_share": 0.7324971201843082,
+          "precision": 0.7997756229321938,
+          "false_alarms_per_day": 274.93049877350774,
+          "f1": 0.8233675891867002
+        },
+        {
+          "threshold": 0.35,
+          "events": 15626,
+          "warned": 13044,
+          "alarms": 138564,
+          "correct_alarms": 112487,
+          "warned_early": 11201,
+          "false_alarms": 26077,
+          "warned_share": 0.8347625751951875,
+          "warned_early_share": 0.716818123640087,
+          "precision": 0.8118053751335124,
+          "false_alarms_per_day": 255.86590351594438,
+          "f1": 0.8231239352964033
+        },
+        {
+          "threshold": 0.4,
+          "events": 15626,
+          "warned": 12834,
+          "alarms": 137284,
+          "correct_alarms": 112992,
+          "warned_early": 10972,
+          "false_alarms": 24292,
+          "warned_share": 0.8213234353001407,
+          "warned_early_share": 0.7021630615640599,
+          "precision": 0.8230529413478628,
+          "false_alarms_per_day": 238.35159443990187,
+          "f1": 0.8221872788025528
+        },
+        {
+          "threshold": 0.45,
+          "events": 15626,
+          "warned": 12584,
+          "alarms": 135870,
+          "correct_alarms": 113240,
+          "warned_early": 10720,
+          "false_alarms": 22630,
+          "warned_share": 0.8053244592346089,
+          "warned_early_share": 0.6860360936900038,
+          "precision": 0.8334437329800545,
+          "false_alarms_per_day": 222.04415372035976,
+          "f1": 0.8191428497981441
+        },
+        {
+          "threshold": 0.5,
+          "events": 15626,
+          "warned": 12315,
+          "alarms": 134438,
+          "correct_alarms": 113476,
+          "warned_early": 10434,
+          "false_alarms": 20962,
+          "warned_share": 0.7881095609880968,
+          "warned_early_share": 0.6677332650710355,
+          "precision": 0.8440768235171603,
+          "false_alarms_per_day": 205.6778413736713,
+          "f1": 0.8151336405418885
+        },
+        {
+          "threshold": 0.55,
+          "events": 15626,
+          "warned": 11978,
+          "alarms": 132558,
+          "correct_alarms": 113282,
+          "warned_early": 10141,
+          "false_alarms": 19276,
+          "warned_share": 0.7665429412517599,
+          "warned_early_share": 0.6489824651222321,
+          "precision": 0.8545844083344649,
+          "false_alarms_per_day": 189.13491414554375,
+          "f1": 0.8081729619573647
+        },
+        {
+          "threshold": 0.6,
+          "events": 15626,
+          "warned": 11587,
+          "alarms": 130346,
+          "correct_alarms": 112913,
+          "warned_early": 9799,
+          "false_alarms": 17433,
+          "warned_share": 0.7415205426852681,
+          "warned_early_share": 0.6270958658645847,
+          "precision": 0.8662559648934375,
+          "false_alarms_per_day": 171.05151267375305,
+          "f1": 0.7990496069127164
+        },
+        {
+          "threshold": 0.65,
+          "events": 15626,
+          "warned": 11094,
+          "alarms": 127771,
+          "correct_alarms": 112384,
+          "warned_early": 9402,
+          "false_alarms": 15387,
+          "warned_share": 0.7099705618840394,
+          "warned_early_share": 0.6016894918725202,
+          "precision": 0.8795736121655149,
+          "false_alarms_per_day": 150.9762878168438,
+          "f1": 0.7857238343450488
+        },
+        {
+          "threshold": 0.7,
+          "events": 15626,
+          "warned": 10544,
+          "alarms": 125004,
+          "correct_alarms": 111578,
+          "warned_early": 8942,
+          "false_alarms": 13426,
+          "warned_share": 0.6747728145398695,
+          "warned_early_share": 0.5722513759119416,
+          "precision": 0.8925954369460177,
+          "false_alarms_per_day": 131.73507767784136,
+          "f1": 0.7685483416708496
+        },
+        {
+          "threshold": 0.75,
+          "events": 15626,
+          "warned": 9842,
+          "alarms": 121767,
+          "correct_alarms": 110308,
+          "warned_early": 8389,
+          "false_alarms": 11459,
+          "warned_share": 0.6298476897478561,
+          "warned_early_share": 0.5368616408549853,
+          "precision": 0.9058940435421748,
+          "false_alarms_per_day": 112.43499591169255,
+          "f1": 0.7430614902403347
+        },
+        {
+          "threshold": 0.8,
+          "events": 15626,
+          "warned": 9030,
+          "alarms": 118241,
+          "correct_alarms": 108629,
+          "warned_early": 7762,
+          "false_alarms": 9612,
+          "warned_share": 0.5778830154870088,
+          "warned_early_share": 0.49673620888263154,
+          "precision": 0.9187084006393721,
+          "false_alarms_per_day": 94.31234668847097,
+          "f1": 0.70948687155893
+        },
+        {
+          "threshold": 0.85,
+          "events": 15626,
+          "warned": 8091,
+          "alarms": 113870,
+          "correct_alarms": 106158,
+          "warned_early": 7041,
+          "false_alarms": 7712,
+          "warned_share": 0.5177908613848714,
+          "warned_early_share": 0.4505951619096378,
+          "precision": 0.9322736453850883,
+          "false_alarms_per_day": 75.66966475878986,
+          "f1": 0.6657948962086262
+        },
+        {
+          "threshold": 0.9,
+          "events": 15626,
+          "warned": 6799,
+          "alarms": 106723,
+          "correct_alarms": 101087,
+          "warned_early": 6040,
+          "false_alarms": 5636,
+          "warned_share": 0.435108153078203,
+          "warned_early_share": 0.3865352617432484,
+          "precision": 0.9471903900752415,
+          "false_alarms_per_day": 55.300081766148814,
+          "f1": 0.5962970347908582
+        },
+        {
+          "threshold": 0.95,
+          "events": 15626,
+          "warned": 4798,
+          "alarms": 87171,
+          "correct_alarms": 84404,
+          "warned_early": 4311,
+          "false_alarms": 2767,
+          "warned_share": 0.30705234864968645,
+          "warned_early_share": 0.27588634327403044,
+          "precision": 0.9682577921556481,
+          "false_alarms_per_day": 27.149632052330332,
+          "f1": 0.4662486710754273
+        }
+      ],
+      "chosen": {
+        "threshold": 0.3,
+        "events": 15626,
+        "warned": 13257,
+        "alarms": 139943,
+        "correct_alarms": 111923,
+        "warned_early": 11446,
+        "false_alarms": 28020,
+        "warned_share": 0.8483937028030206,
+        "warned_early_share": 0.7324971201843082,
+        "precision": 0.7997756229321938,
+        "false_alarms_per_day": 274.93049877350774,
+        "f1": 0.8233675891867002
+      },
+      "per_fold": {
+        "fold 1": {
+          "threshold": 0.3,
+          "events": 3218,
+          "warned": 2314,
+          "warned_share": 0.7190801740211311,
+          "warned_early_share": 0.5686761963952766,
+          "median_lead_min": 14.0,
+          "alarms": 24166,
+          "correct_alarms": 18201,
+          "precision": 0.7531656045684019,
+          "false_alarms_per_day": 192.54875588433086,
+          "f1": 0.7357283163937982
+        },
+        "fold 2": {
+          "threshold": 0.3,
+          "events": 6077,
+          "warned": 5138,
+          "warned_share": 0.8454829685700181,
+          "warned_early_share": 0.7513575777521804,
+          "median_lead_min": 15.0,
+          "alarms": 41944,
+          "correct_alarms": 32924,
+          "precision": 0.7849513637230593,
+          "false_alarms_per_day": 300.87560806115357,
+          "f1": 0.8140935161126869
+        },
+        "fold 3": {
+          "threshold": 0.3,
+          "events": 4978,
+          "warned": 4553,
+          "warned_share": 0.9146243471273604,
+          "warned_early_share": 0.795098433105665,
+          "median_lead_min": 15.0,
+          "alarms": 56408,
+          "correct_alarms": 46357,
+          "precision": 0.8218160544603602,
+          "false_alarms_per_day": 324.44384667114997,
+          "f1": 0.8657400180073138
+        },
+        "fold 4": {
+          "threshold": 0.3,
+          "events": 1353,
+          "warned": 1252,
+          "warned_share": 0.925351071692535,
+          "warned_early_share": 0.8070953436807096,
+          "median_lead_min": 15.0,
+          "alarms": 17425,
+          "correct_alarms": 14441,
+          "precision": 0.8287517934002869,
+          "false_alarms_per_day": 299.02296450939457,
+          "f1": 0.8743915484676945
+        }
+      }
+    }
+  },
+  "total_days": 101.91666666666667
+}

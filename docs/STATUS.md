@@ -20,7 +20,32 @@ the commit and seed it was produced with.
 | Threshold study: warnings at 75, 78 and 80 C | `reports/threshold_study.md` (+ `.json`, `.png`) | #109 |
 | More training data: adding September 2021 | `reports/more_data.md` (+ `.json`) | #111 |
 | Time-series cross-validation: four folds, warnings pooled at 75, 78 and 80 C | `reports/cross_validation.md` (+ `.json`, `.png`) | #112 |
+| Extra inputs: other GPUs, GPU memory temperature, GPU power and clock | `reports/extra_inputs.md` (+ `.json`, `.png`) | #100 |
 | Experiments to improve the models | added to the evaluation table as each is run | #95 |
+
+## 2026-12-11 (extra inputs, experiment 5 of #95)
+- New data: the node's other three GPU temperatures and GPU 0 memory temperature (IPMI), and
+  each GPU's power use and clock speed (Ganglia). The Ganglia files are 23 GB, so
+  `scripts/reduce_ganglia.py` averages them into one-minute grids where they were extracted
+  (1.6 GB) and `python -m cassandra.data.ganglia` puts them in place.
+- Ganglia uses the same node numbers as IPMI, but numbers the GPUs differently. Matched by
+  correlating each GPU's power with each temperature (0.94-0.97): Ganglia Gpu0, Gpu1, Gpu2,
+  Gpu3 = IPMI gpu0, gpu1, gpu3, gpu4. GPU 0 power against GPU 0 temperature: 0.965.
+- Ganglia coverage: 89-99% of minutes from October to January, 67% in September, 43% in
+  February.
+- 12 extra features, off by default (`FeatureBuilder(extra=True)`). Compared over the four
+  cross-validation folds, 15 minutes ahead at 75 C, same samples and settings:
+  - At the same alarm threshold the extra inputs do slightly better on every measure, e.g.
+    at 0.35: 83.5% of events warned (82.9% without), 81.2% of alarms right (80.6%), 256
+    false alarms a day (264). The pooled best threshold moves from 0.35 to 0.30.
+  - More events warned in all four folds (+1.3 to +3.2 points); forecast error unchanged
+    (within 0.01 C in every fold).
+  - The current-inputs results match `cross_validation.md` exactly.
+- The gain is small, about the size of the differences sampling alone produced in #111.
+  February, inside the test period, has Ganglia data for only 43% of minutes, and a live
+  site would need the Ganglia feed as well as IPMI.
+- Open for review: whether the final model (#103) uses the extra inputs.
+- Next: cooling change (#97).
 
 ## 2026-12-06 (time-series cross-validation, experiment 4 of #95)
 - Four folds, each training fresh models on earlier months and checking a later month:
