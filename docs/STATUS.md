@@ -21,7 +21,31 @@ the commit and seed it was produced with.
 | More training data: adding September 2021 | `reports/more_data.md` (+ `.json`) | #111 |
 | Time-series cross-validation: four folds, warnings pooled at 75, 78 and 80 C | `reports/cross_validation.md` (+ `.json`, `.png`) | #112 |
 | Extra inputs: other GPUs, GPU memory temperature, GPU power and clock | `reports/extra_inputs.md` (+ `.json`, `.png`) | #100 |
+| Cooling change on 29 November 2021: training before and after it | `reports/cooling_change.md` (+ `.json`, `.png`) | #97 |
 | Experiments to improve the models | added to the evaluation table as each is run | #95 |
+
+## 2026-12-11 (cooling change, experiment 6 of #95)
+- The change happened around 11:00 UTC on 29 November 2021 (fleet inlet air rose from about
+  19.5 to 22 C within two hours).
+- Three versions, 15 minutes ahead at 75 C, checked on 25 days after the change in two folds
+  (17-31 December; 1-10 January), same sample size, settings and seed:
+  - trained from 1 October (as now);
+  - trained only on data after the change;
+  - trained from 1 October with an input saying which cooling setup a minute belongs to.
+- Supply air temperature was not added: node inlet air temperature, which moved with it, is
+  already an input in every version.
+- At the same alarm threshold (0.25):
+  - from 1 October: 89.2% of events warned, 79.5% of alarms right, 397 false alarms a day;
+  - after the change only: 86.9%, 80.3%, 374;
+  - with the cooling-setup input: 88.8%, 80.1%, 381.
+- Training only after the change gives a slightly smaller forecast error (1.191 against 1.218
+  C in late December, 1.018 against 1.030 C in early January) but warns about 2 points fewer
+  events. The cooling-setup input changes the balance slightly; its best F1 (0.842) is level
+  with training from 1 October (0.841).
+- Conclusion: mixing the two cooling setups does not hurt the warnings. Keep training from
+  1 October with no extra input.
+- Next: the remaining experiments in #95 (#98, #99, #101, #102), then the final test run
+  (#103).
 
 ## 2026-12-11 (extra inputs, experiment 5 of #95)
 - New data: the node's other three GPU temperatures and GPU 0 memory temperature (IPMI), and

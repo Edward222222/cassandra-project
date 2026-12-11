@@ -5,7 +5,8 @@ with access to the project folder and the GitHub repository. Newest first.
 
 | Date | What I asked for | What the AI produced | What I checked or changed | Outcome |
 |---|---|---|---|---|
-| 2026-12-11 | Extra inputs (experiment 5) | Other-GPU and GPU memory temperatures, Ganglia GPU power and clock added to the pipeline (with a script to shrink the Ganglia files before transfer); 12 optional extra features; current and extra inputs compared over the four folds | Review pending | Awaiting review |
+| 2026-12-11 | Cooling change (experiment 6) | Three versions compared on 25 days after the 29 November cooling change: trained from 1 October, trained after the change only, and from 1 October with a cooling-setup input; chart, tests | Review pending | Awaiting review |
+| 2026-12-11 | Extra inputs (experiment 5) | Other-GPU and GPU memory temperatures, Ganglia GPU power and clock added to the pipeline (with a script to shrink the Ganglia files before transfer); 12 optional extra features; current and extra inputs compared over the four folds | Reviewed the PR on GitHub | Merged |
 | 2026-12-06 | Time-series cross-validation (experiment 4) | Four expanding folds (September 2021 to 10 January 2022), warning counts pooled across folds at 75, 78 and 80 C, per-fold results, chart, tests | Reviewed the PR on GitHub | Merged |
 | 2026-12-06 | More training data (experiment 3) | September 2021 added to the pipeline with a coverage check; three training-data versions compared on the tuning days | Reviewed the PR on GitHub | Merged |
 | 2026-12-06 | Threshold study (experiment 2) | Threshold made a setting; classifier retrained and scored at 75, 78 and 80 C; NVIDIA V100 limits checked; reasoning recorded | Reviewed the PR on GitHub | Merged |
