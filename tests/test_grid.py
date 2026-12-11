@@ -63,3 +63,28 @@ def test_store_joins_months(raw):
     assert list(block[1]) == [60, 62]
     # outside the timeline is missing, not an error
     assert np.isnan(store.values("gpu0_core_temp", np.array([1]), np.array([-5])))[0]
+
+
+def test_ganglia_metrics_read_from_their_own_plugin(raw):
+    assert config.metric_file("22-03", "Gpu0_power_usage").parent.parent.name == \
+        "plugin=ganglia_pub"
+    assert config.metric_file("22-03", "gpu1_core_temp").parent.parent.name == "plugin=ipmi_pub"
+    raw("22-03", [("2022-03-01 00:00:05", 200, "1"), ("2022-03-01 00:00:15", 210, "1")],
+        metric="Gpu0_power_usage")
+    g = grid.build_month("Gpu0_power_usage", "22-03")
+    assert g[1, 0] == 205
+
+
+def test_reduced_ganglia_grids_install_as_float32(raw, tmp_path):
+    from cassandra.data import ganglia
+
+    n_min = config.month_minutes("22-03")
+    src = tmp_path / "grids_ganglia" / "Gpu0_sm_clock"
+    src.mkdir(parents=True)
+    g = np.full((3, n_min), np.nan, np.float16)
+    g[0, 0] = 1350
+    np.savez_compressed(src / "22-03.npz", grid=g)
+    lines = ganglia.install(tmp_path / "grids_ganglia", ["Gpu0_sm_clock"], ["22-03", "22-02"])
+    out = np.load(grid.grid_path("Gpu0_sm_clock", "22-03"))
+    assert out.dtype == np.float32 and out[0, 0] == 1350 and np.isnan(out[1, 0])
+    assert lines[1] == "22-02 Gpu0_sm_clock: missing"
