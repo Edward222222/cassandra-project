@@ -4,7 +4,14 @@ import pandas as pd
 
 from cassandra import config
 from cassandra.ml import targets
-from cassandra.ml.features import FEATURE_NAMES, IDLE, FeatureBuilder, job_age_grid
+from cassandra.ml.features import (
+    EXTRA_FEATURES,
+    EXTRA_METRICS,
+    FEATURE_NAMES,
+    IDLE,
+    FeatureBuilder,
+    job_age_grid,
+)
 
 
 class FakeStore:
@@ -15,7 +22,7 @@ class FakeStore:
         self.start = pd.Timestamp("2022-01-01", tz="UTC")
         self.n_minutes = n_minutes
         self.grids = {m: (40 + rng.normal(0, 3, (n_nodes, n_minutes))).astype(np.float32)
-                      for m in config.METRICS}
+                      for m in config.METRICS + EXTRA_METRICS}
 
     def values(self, metric, nodes, minutes):
         nodes, minutes = np.asarray(nodes), np.asarray(minutes)
@@ -87,3 +94,32 @@ def test_crossing_label_at_another_level():
     nodes, minutes = np.array([2, 2]), np.array([45, 55])
     assert targets.will_cross(store, nodes, minutes, 10).tolist() == [1, 1]
     assert targets.will_cross(store, nodes, minutes, 10, level=78).tolist() == [0, 1]
+
+
+def test_extra_inputs_add_named_columns_and_use_only_the_past():
+    store = FakeStore()
+    nodes, minutes = np.array([0, 1, 2]), np.array([40, 50, 60])
+    b = FeatureBuilder(store, extra=True)
+    before = b.build(nodes, minutes)
+    assert before.shape == (3, len(FEATURE_NAMES) + len(EXTRA_FEATURES))
+    assert b.names[-len(EXTRA_FEATURES):] == list(EXTRA_FEATURES)
+    # the first columns are unchanged by adding extra inputs
+    np.testing.assert_array_equal(before[:, :len(FEATURE_NAMES)],
+                                  FeatureBuilder(store).build(nodes, minutes))
+    for grid in store.grids.values():
+        grid[:, 61:] = 999.0
+    np.testing.assert_array_equal(before, FeatureBuilder(store, extra=True).build(nodes, minutes))
+
+
+def test_extra_gpu_values():
+    store = FakeStore()
+    for m, val in (("gpu1_core_temp", 50), ("gpu3_core_temp", 70), ("gpu4_core_temp", 60)):
+        store.grids[m][0, 40] = val
+    for g in range(4):
+        store.grids[f"Gpu{g}_power_usage"][0, 40] = 100 + g
+    store.grids["Gpu2_power_usage"][1, 40] = np.nan
+    X = FeatureBuilder(store, extra=True).build(np.array([0, 1]), np.array([40, 40]))
+    col = {n: i for i, n in enumerate(FeatureBuilder(store, extra=True).names)}
+    assert X[0, col["other_gpu_max"]] == 70 and X[0, col["other_gpu_mean"]] == 60
+    assert X[0, col["gpus_power"]] == 406
+    assert np.isnan(X[1, col["gpus_power"]])   # one GPU missing -> total unknown

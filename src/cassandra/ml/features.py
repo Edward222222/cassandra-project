@@ -44,6 +44,24 @@ FEATURES: dict[str, str] = {
 }
 FEATURE_NAMES = list(FEATURES)
 
+# Extra inputs tested in #100, added after the columns above when ``extra=True``.
+OTHER_GPUS = ("gpu1_core_temp", "gpu3_core_temp", "gpu4_core_temp")
+EXTRA_FEATURES: dict[str, str] = {
+    "other_gpu_max": "Hottest of the node's other three GPUs now (C)",
+    "other_gpu_mean": "Average of the node's other three GPUs now (C)",
+    "other_gpu_max_d5": "Change in the hottest other GPU over the last 5 min",
+    "mem_temp": "GPU 0 memory temperature now (C)",
+    "mem_temp_d5": "Change in GPU 0 memory temperature over the last 5 min",
+    "gpu_power": "GPU 0 power now (W)",
+    "gpu_power_d1": "Change in GPU 0 power over the last 1 min",
+    "gpu_power_d5": "Change in GPU 0 power over the last 5 min",
+    "gpu_power_mean5": "Average GPU 0 power over the last 5 min",
+    "gpu_clock": "GPU 0 clock speed now (MHz)",
+    "gpu_clock_d5": "Change in GPU 0 clock speed over the last 5 min",
+    "gpus_power": "Power of all four GPUs together now (W)",
+}
+EXTRA_METRICS = [*OTHER_GPUS, "gpu0_mem_temp", *config.GANGLIA_METRICS]
+
 
 def job_age_grid(job_nodes: pd.DataFrame, n_minutes: int) -> np.ndarray:
     """(N_NODES, minutes) uint16: minutes since the running job started, IDLE if none.
@@ -79,9 +97,11 @@ def load_job_age(store: GridStore) -> np.ndarray:
 
 
 class FeatureBuilder:
-    def __init__(self, store: GridStore, job_age: np.ndarray | None = None):
+    def __init__(self, store: GridStore, job_age: np.ndarray | None = None, extra: bool = False):
         self.store = store
         self.job_age = job_age
+        self.extra = extra
+        self.names = FEATURE_NAMES + (list(EXTRA_FEATURES) if extra else [])
 
     def _v(self, metric, nodes, minutes, back=0):
         return self.store.values(metric, nodes, minutes - back)
@@ -119,4 +139,25 @@ class FeatureBuilder:
         minute_of_day = (self.store.start.hour * 60 + self.store.start.minute + minutes) % 1440
         angle = minute_of_day / 1440 * 2 * np.pi
         cols += [np.sin(angle).astype(np.float32), np.cos(angle).astype(np.float32)]
+        if self.extra:
+            cols += self._extra(nodes, minutes)
         return np.column_stack(cols).astype(np.float32)
+
+    def _extra(self, nodes, minutes) -> list[np.ndarray]:
+        v = self._v
+        others = np.stack([v(m, nodes, minutes) for m in OTHER_GPUS])
+        others5 = np.stack([v(m, nodes, minutes, 5) for m in OTHER_GPUS])
+        mem = v("gpu0_mem_temp", nodes, minutes)
+        pw = v("Gpu0_power_usage", nodes, minutes)
+        pw5 = np.stack([v("Gpu0_power_usage", nodes, minutes, k) for k in range(5)])
+        clock = v("Gpu0_sm_clock", nodes, minutes)
+        gpus = np.stack([v(f"Gpu{g}_power_usage", nodes, minutes) for g in range(4)])
+        with warnings.catch_warnings():  # all-missing gives NaN, which is intended
+            warnings.simplefilter("ignore", RuntimeWarning)
+            omax = np.nanmax(others, 0)
+            return [omax, np.nanmean(others, 0), omax - np.nanmax(others5, 0),
+                    mem, mem - v("gpu0_mem_temp", nodes, minutes, 5),
+                    pw, pw - v("Gpu0_power_usage", nodes, minutes, 1),
+                    pw - v("Gpu0_power_usage", nodes, minutes, 5), np.nanmean(pw5, 0),
+                    clock, clock - v("Gpu0_sm_clock", nodes, minutes, 5),
+                    gpus.sum(0)]  # NaN if any GPU's reading is missing
