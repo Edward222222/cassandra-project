@@ -28,6 +28,13 @@ METRICS = [
     "ambient",
 ]
 TARGET = "gpu0_core_temp"
+
+# Extra inputs tested in #100. The node's other GPUs (IPMI numbers them 0, 1, 3, 4) and
+# GPU 0's memory temperature, plus each GPU's power use and clock speed from Ganglia, which
+# numbers the same four GPUs 0-3. Matching by per-node correlation of power with temperature
+# (reports/extra_inputs.md): Ganglia Gpu0 = IPMI gpu0, Gpu1 = gpu1, Gpu2 = gpu3, Gpu3 = gpu4.
+EXTRA_IPMI = ["gpu1_core_temp", "gpu3_core_temp", "gpu4_core_temp", "gpu0_mem_temp"]
+GANGLIA_METRICS = [f"Gpu{g}_{m}" for m in ("power_usage", "sm_clock") for g in range(4)]
 N_NODES = 980  # node ids 0-979
 
 # Warning level. The hottest ~1% of GPU readings, just below the ~76-77 C that GPUs are held
@@ -67,8 +74,12 @@ def processed_dir() -> Path:
     return Path(os.environ.get("CASSANDRA_PROCESSED", REPO_ROOT / "data" / "processed"))
 
 
+def plugin(metric: str) -> str:
+    return "ganglia_pub" if metric in GANGLIA_METRICS else "ipmi_pub"
+
+
 def metric_file(month: str, metric: str) -> Path:
-    return (raw_dir() / f"year_month={month}" / "plugin=ipmi_pub"
+    return (raw_dir() / f"year_month={month}" / f"plugin={plugin(metric)}"
             / f"metric={metric}" / "a_0.parquet")
 
 
