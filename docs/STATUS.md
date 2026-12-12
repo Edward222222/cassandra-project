@@ -22,7 +22,32 @@ the commit and seed it was produced with.
 | Time-series cross-validation: four folds, warnings pooled at 75, 78 and 80 C | `reports/cross_validation.md` (+ `.json`, `.png`) | #112 |
 | Extra inputs: other GPUs, GPU memory temperature, GPU power and clock | `reports/extra_inputs.md` (+ `.json`, `.png`) | #100 |
 | Cooling change on 29 November 2021: training before and after it | `reports/cooling_change.md` (+ `.json`, `.png`) | #97 |
+| Rack and neighbour inputs, using the published rack layout | `reports/rack_features.md` (+ `.json`, `.png`) | #99 |
 | Experiments to improve the models | added to the evaluation table as each is run | #95 |
+
+## 2026-12-12 (rack and neighbour inputs, experiment 7 of #95)
+- Rack layout: the dataset authors publish it (ExaData repository,
+  `documentation/racks_spatial_distribution.md`). 49 racks of 20 nodes in three rows, lower
+  node numbers lower in the rack, using the same anonymised node IDs as the data. Checked
+  against inlet air: for 90.3% of nodes the most similar node is in the same rack. Inferring
+  racks (#98) was closed as not needed.
+- 8 optional rack inputs (`FeatureBuilder(rack=True)`):
+  - the rest of the rack's average and hottest GPU temperature, and how fast it is heating;
+  - the rack's average power;
+  - the nodes directly above and below;
+  - the racks beside it in the row;
+  - the node's height in the rack.
+- Compared over the four cross-validation folds, 15 minutes ahead at 75 C, same samples and
+  settings. No meaningful difference:
+  - at 0.35: 83.0% of events warned against 82.9%, 80.7% of alarms right against 80.6%,
+    263 false alarms a day against 264;
+  - forecast error within 0.02 C in every fold.
+- The node's own readings already carry what the neighbours add: a node heats because of its
+  own job far more than because of the rack around it.
+- The input comparison (`extra_inputs.py`) now runs for either set of inputs
+  (`--inputs rack`). The extra-inputs report is reproduced unchanged from its saved results.
+- Proposed: no rack inputs in the final model.
+- Next: per-node and per-rack models (#101), then the sequence model (#102).
 
 ## 2026-12-11 (cooling change, experiment 6 of #95)
 - The change happened around 11:00 UTC on 29 November 2021 (fleet inlet air rose from about
