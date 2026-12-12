@@ -38,5 +38,9 @@ def test_split_falls_back_when_a_part_cannot_be_trained():
     y[400:550] = 0                                    # part 1: one class only
     models = fit_split(LogisticRegression, X, y, part, classifier=True)
     assert models[0] is not None and models[1] is None and models[2] is None
+    y2 = y.copy()
+    y2[:400] = 0
+    y2[:5] = 1                                        # part 0: only 5 crossings
+    assert fit_split(LogisticRegression, X, y2, part, classifier=True)[0] is None
     X[:400, 1] = np.nan                               # part 0: an input never seen
     assert fit_split(LogisticRegression, X, y, part, classifier=True)[0] is None

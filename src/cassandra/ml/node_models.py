@@ -41,6 +41,7 @@ LEVEL_C = config.THRESHOLD_C
 REPORTS = config.REPO_ROOT / "reports"
 VERSIONS = ("shared", "per rack", "per group", "shared + node profile")
 N_GROUPS = 4
+MIN_EACH_CLASS = 20  # a classifier part needs this many crossings and non-crossings
 
 
 def node_profile(store, start: int, stop: int, block: int = 20_000) -> np.ndarray:
@@ -90,13 +91,14 @@ def sampled(store, builder, period, kind):
 
 
 def fit_split(make, X, y, part, classifier):
-    """One model per part. A part with too few rows, one class only, or an input that is
-    missing in every row (the trees cannot be built on it) falls back to None, which means
-    the shared model is used there."""
+    """One model per part. A part with too few rows, fewer than MIN_EACH_CLASS rows of either
+    class, or an input missing in every row (the trees cannot be built on it) falls back to
+    None, which means the shared model is used there."""
     models = {}
     for k in np.unique(part):
         sel = part == k
-        if sel.sum() < 200 or (classifier and len(np.unique(y[sel])) < 2):
+        if sel.sum() < 200 or (classifier and min(np.bincount(y[sel].astype(int),
+                                                            minlength=2)) < MIN_EACH_CLASS):
             models[int(k)] = None
             continue
         Xs = X[sel]
@@ -225,7 +227,8 @@ def markdown(r: dict) -> str:
                          f"{f['persistence_error_c']:.3f} | {pct(q['warned_share'])} | "
                          f"{pct(q['precision'])} |")
     lines += ["", "Each fold is scored at its version's pooled threshold. A rack or group with "
-              "too few training rows, no threshold crossings, or an input missing in all its "
+              f"too few training rows, fewer than {MIN_EACH_CLASS} threshold crossings, or an "
+              "input missing in all its "
               "rows uses the shared model; "
               "per fold: " + "; ".join(f"{n} {f['fallback_to_shared']}"
                                         for n, f in r["folds"].items()) + ".", ""]
