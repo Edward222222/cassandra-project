@@ -9,6 +9,7 @@ from cassandra.ml.features import (
     EXTRA_METRICS,
     FEATURE_NAMES,
     IDLE,
+    RACK_FEATURES,
     FeatureBuilder,
     job_age_grid,
 )
@@ -30,6 +31,9 @@ class FakeStore:
         ok = (minutes >= 0) & (minutes < self.n_minutes)
         out[ok] = self.grids[metric][nodes[ok], minutes[ok]]
         return out
+
+    def window(self, metric, start, stop):
+        return self.grids[metric][:, start:stop]
 
 
 def test_feature_matrix_matches_feature_names():
@@ -123,3 +127,18 @@ def test_extra_gpu_values():
     assert X[0, col["other_gpu_max"]] == 70 and X[0, col["other_gpu_mean"]] == 60
     assert X[0, col["gpus_power"]] == 406
     assert np.isnan(X[1, col["gpus_power"]])   # one GPU missing -> total unknown
+
+
+def test_rack_inputs_add_named_columns_and_use_only_the_past():
+    store = FakeStore(n_nodes=config.N_NODES)
+    nodes, minutes = np.array([0, 1, 25]), np.array([40, 50, 60])
+    b = FeatureBuilder(store, rack=True)
+    before = b.build(nodes, minutes)
+    assert before.shape == (3, len(FEATURE_NAMES) + len(RACK_FEATURES))
+    assert b.names[-len(RACK_FEATURES):] == list(RACK_FEATURES)
+    np.testing.assert_array_equal(before[:, :len(FEATURE_NAMES)],
+                                  FeatureBuilder(store).build(nodes, minutes))
+    for grid in store.grids.values():
+        grid[:, 61:] = 999.0
+    np.testing.assert_array_equal(before, FeatureBuilder(store, rack=True).build(nodes, minutes))
+    assert before[2, -1] == 5                    # node 25 is sixth from the bottom of rack 1

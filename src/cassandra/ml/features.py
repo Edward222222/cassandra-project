@@ -62,6 +62,19 @@ EXTRA_FEATURES: dict[str, str] = {
 }
 EXTRA_METRICS = [*OTHER_GPUS, "gpu0_mem_temp", *config.GANGLIA_METRICS]
 
+# Rack and neighbour inputs tested in #99 (room layout in ``cassandra.data.racks``), added
+# after any other columns when ``rack=True``.
+RACK_FEATURES: dict[str, str] = {
+    "rack_temp_mean": "Average GPU 0 temperature of the other nodes in the rack now (C)",
+    "rack_temp_max": "Hottest GPU 0 among the other nodes in the rack now (C)",
+    "rack_temp_d5": "Change in the rack's average GPU 0 temperature over the last 5 min",
+    "rack_power_mean": "Average power of the other nodes in the rack now (W)",
+    "above_temp": "GPU 0 temperature of the node directly above (C)",
+    "below_temp": "GPU 0 temperature of the node directly below (C)",
+    "row_temp_mean": "Average GPU 0 temperature of the racks beside this one in the row (C)",
+    "height": "Position in the rack (0 = bottom, 19 = top)",
+}
+
 
 def job_age_grid(job_nodes: pd.DataFrame, n_minutes: int) -> np.ndarray:
     """(N_NODES, minutes) uint16: minutes since the running job started, IDLE if none.
@@ -97,11 +110,15 @@ def load_job_age(store: GridStore) -> np.ndarray:
 
 
 class FeatureBuilder:
-    def __init__(self, store: GridStore, job_age: np.ndarray | None = None, extra: bool = False):
+    def __init__(self, store: GridStore, job_age: np.ndarray | None = None, extra: bool = False,
+                 rack: bool = False):
         self.store = store
         self.job_age = job_age
         self.extra = extra
-        self.names = FEATURE_NAMES + (list(EXTRA_FEATURES) if extra else [])
+        self.rack = rack
+        self._summaries = None
+        self.names = (FEATURE_NAMES + (list(EXTRA_FEATURES) if extra else [])
+                      + (list(RACK_FEATURES) if rack else []))
 
     def _v(self, metric, nodes, minutes, back=0):
         return self.store.values(metric, nodes, minutes - back)
@@ -141,7 +158,34 @@ class FeatureBuilder:
         cols += [np.sin(angle).astype(np.float32), np.cos(angle).astype(np.float32)]
         if self.extra:
             cols += self._extra(nodes, minutes)
+        if self.rack:
+            cols += self._rack(nodes, minutes, temp, power)
         return np.column_stack(cols).astype(np.float32)
+
+    def _rack(self, nodes, minutes, temp, power) -> list[np.ndarray]:
+        from cassandra.data import racks
+
+        if self._summaries is None:  # built once per store, for the whole timeline
+            self._summaries = {m: racks.RackSummary(self.store, m)
+                               for m in (config.TARGET, "total_power")}
+        t, p = self._summaries[config.TARGET], self._summaries["total_power"]
+        tgt = config.TARGET
+        h = racks.height(nodes)
+        above = np.where(h < racks.NODES_PER_RACK - 1, nodes + 1, -1)
+        below = np.where(h > 0, nodes - 1, -1)
+
+        def node_temp(other):
+            out = np.full(minutes.shape, np.nan, np.float32)
+            ok = other >= 0
+            out[ok] = self._v(tgt, other[ok], minutes[ok])
+            return out
+
+        rack_now = t.others_mean(nodes, minutes, temp)
+        rack_then = t.others_mean(nodes, minutes - 5, self._v(tgt, nodes, minutes, 5))
+        return [rack_now, t.others_max(nodes, minutes, temp), rack_now - rack_then,
+                p.others_mean(nodes, minutes, power), node_temp(above), node_temp(below),
+                t.row_mean(nodes, minutes),
+                h.astype(np.float32)]
 
     def _extra(self, nodes, minutes) -> list[np.ndarray]:
         v = self._v
