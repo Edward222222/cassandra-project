@@ -11,10 +11,14 @@ alarms right, added up across folds with the threshold chosen on the pooled resu
 The test period (11 January to 31 March 2022) is not touched. Results go to
 ``reports/extra_inputs.md``, ``.json`` and ``.png``.
 
-Usage:  python -m cassandra.ml.extra_inputs
+The same comparison runs for the rack and neighbour inputs (#99,
+``features.RACK_FEATURES``) with ``--inputs rack``, writing ``reports/rack_features.*``.
+
+Usage:  python -m cassandra.ml.extra_inputs [--inputs extra|rack]
 """
 from __future__ import annotations
 
+import argparse
 import json
 
 import numpy as np
@@ -27,6 +31,7 @@ from cassandra.ml.features import (
     EXTRA_FEATURES,
     EXTRA_METRICS,
     FEATURE_NAMES,
+    RACK_FEATURES,
     FeatureBuilder,
     load_job_age,
 )
@@ -46,13 +51,25 @@ def cols(X: np.ndarray, version: str) -> np.ndarray:
     return X[:, :N_BASE] if version == "current" else X
 
 
-def run() -> dict:
-    store = GridStore(metrics=config.METRICS + EXTRA_METRICS)
-    builder = FeatureBuilder(store, load_job_age(store), extra=True)
+SPECS = {
+    "extra": {"metrics": EXTRA_METRICS, "builder": {"extra": True}, "features": EXTRA_FEATURES,
+              "stem": "extra_inputs",
+              "title": "Extra inputs: other GPUs, GPU memory temperature, GPU power and clock",
+              "noun": "extra", "heading": "Extra inputs"},
+    "rack": {"metrics": [], "builder": {"rack": True}, "features": RACK_FEATURES,
+             "stem": "rack_features", "title": "Rack and neighbour inputs",
+             "noun": "rack", "heading": "Rack inputs"},
+}
+
+
+def run(inputs: str = "extra") -> dict:
+    spec = SPECS[inputs]
+    store = GridStore(metrics=config.METRICS + spec["metrics"])
+    builder = FeatureBuilder(store, load_job_age(store), **spec["builder"])
     gbm_settings = model_store.info(f"gbm_h{H}")["settings"]
     warn_settings = model_store.info(f"warn_h{H}")["settings"]
     res = {"commit": git_commit(), "seed": SEED, "horizon_min": H, "level_c": LEVEL_C,
-           "extra_features": EXTRA_FEATURES, "folds": {}}
+           "inputs": inputs, "extra_features": spec["features"], "folds": {}}
     curves = {v: {t: [] for t in THRESHOLDS} for v in VERSIONS}
     total_days = 0.0
 
@@ -89,8 +106,10 @@ def run() -> dict:
         future = np.full_like(temp, np.nan)
         future[:, :-H] = temp[:, H:]
         mask = known & np.isfinite(future)
-        cover = np.isfinite(store.window("Gpu0_power_usage", start, stop))[mask].mean()
-        fold = {"days": days, "gpu_power_coverage": float(cover), "versions": {}}
+        fold = {"days": days, "versions": {}}
+        if "Gpu0_power_usage" in store.metrics:
+            cover = np.isfinite(store.window("Gpu0_power_usage", start, stop))[mask].mean()
+            fold["gpu_power_coverage"] = float(cover)
         for v in VERSIONS:
             curve = warning_model.threshold_curve(out[("warn", v)], temp, H, level=LEVEL_C)
             for q in curve:
@@ -113,17 +132,20 @@ def run() -> dict:
 
 
 def markdown(r: dict) -> str:
+    spec = SPECS[r.get("inputs", "extra")]
+    noun = spec["noun"]
+    power = all("gpu_power_coverage" in f for f in r["folds"].values())
     cur, ext = r["pooled"]["current"]["chosen"], r["pooled"]["extra"]["chosen"]
     lines = [
-        "# Extra inputs: other GPUs, GPU memory temperature, GPU power and clock",
+        f"# {spec['title']}",
         "",
         "Same four folds as `cross_validation.md`, 15 minutes ahead at "
         f"{r['level_c']} C ({r['total_days']:.0f} days checked). Two versions trained on the "
         "same samples with the same settings: the current inputs, and the current inputs "
-        f"plus {len(r['extra_features'])} extra. Seed {r['seed']}, code at commit "
+        f"plus {len(r['extra_features'])} {noun}. Seed {r['seed']}, code at commit "
         f"{r['commit']}. The test period is not used.",
         "",
-        "![Pooled warnings with and without the extra inputs](extra_inputs.png)",
+        f"![Pooled warnings with and without the {noun} inputs]({spec['stem']}.png)",
         "",
         "## Warning classifier, pooled",
         "",
@@ -131,24 +153,26 @@ def markdown(r: dict) -> str:
         "False alarms per day |",
         "|---|---|---|---|---|---|---|",
     ]
-    for label, s in (("current", cur), ("current + extra", ext)):
+    for label, s in (("current", cur), (f"current + {noun}", ext)):
         lines.append(f"| {label} | {s['threshold']:.2f} | {s['events']:,} | "
                      f"{pct(s['warned_share'])} | {pct(s['warned_early_share'])} | "
                      f"{pct(s['precision'])} | {s['false_alarms_per_day']:.0f} |")
+    cov_head = " GPU power known |" if power else ""
     lines += ["", "## Each fold", "",
-              "| Fold | GPU power known | Forecast error, current (C) | "
-              "Forecast error, + extra (C) | Events warned, current | Events warned, + extra | "
-              "Alarms right, current | Alarms right, + extra |",
-              "|---|---|---|---|---|---|---|---|"]
+              f"| Fold |{cov_head} Forecast error, current (C) | "
+              f"Forecast error, + {noun} (C) | Events warned, current | Events warned, + {noun} | "
+              f"Alarms right, current | Alarms right, + {noun} |",
+              "|---|" + ("---|" if power else "") + "---|---|---|---|---|---|"]
     pc, pe = r["pooled"]["current"]["per_fold"], r["pooled"]["extra"]["per_fold"]
     for n, f in r["folds"].items():
         fc, fe = f["versions"]["current"]["forecast"], f["versions"]["extra"]["forecast"]
-        lines.append(f"| {n} | {pct(f['gpu_power_coverage'])} | {fc['error_c']:.3f} | "
+        known = f" {pct(f['gpu_power_coverage'])} |" if power else ""
+        lines.append(f"| {n} |{known} {fc['error_c']:.3f} | "
                      f"{fe['error_c']:.3f} | {pct(pc[n]['warned_share'])} | "
                      f"{pct(pe[n]['warned_share'])} | {pct(pc[n]['precision'])} | "
                      f"{pct(pe[n]['precision'])} |")
     lines += ["", "Each fold is scored at its version's pooled threshold.", "",
-              "## Extra inputs", "", "| Input | Meaning |", "|---|---|"]
+              f"## {spec['heading']}", "", "| Input | Meaning |", "|---|---|"]
     lines += [f"| `{k}` | {d} |" for k, d in r["extra_features"].items()]
     lines.append("")
     return "\n".join(lines)
@@ -161,7 +185,7 @@ def chart(r: dict, path) -> None:
     import matplotlib.pyplot as plt
 
     style = {"current": ("#2a6f97", "current inputs"),
-             "extra": ("#e07a1f", "current + extra inputs")}
+             "extra": ("#e07a1f", f"current + {SPECS[r.get('inputs', 'extra')]['noun']} inputs")}
     fig, ax = plt.subplots(figsize=(6.5, 4.6))
     for v, (colour, label) in style.items():
         q = r["pooled"][v]
@@ -183,15 +207,19 @@ def chart(r: dict, path) -> None:
     plt.close(fig)
 
 
-def main() -> None:
-    r = run()
+def main(argv: list[str] | None = None) -> None:
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--inputs", choices=list(SPECS), default="extra")
+    inputs = parser.parse_args(argv).inputs
+    stem = SPECS[inputs]["stem"]
+    r = run(inputs)
     slim = {**r, "folds": {n: {**f, "versions": {v: {"forecast": q["forecast"]}
                                                   for v, q in f["versions"].items()}}
                            for n, f in r["folds"].items()}}
-    (REPORTS / "extra_inputs.json").write_text(json.dumps(slim, indent=2) + "\n")
-    (REPORTS / "extra_inputs.md").write_text(markdown(r))
-    chart(r, REPORTS / "extra_inputs.png")
-    print((REPORTS / "extra_inputs.md").read_text())
+    (REPORTS / f"{stem}.json").write_text(json.dumps(slim, indent=2) + "\n")
+    (REPORTS / f"{stem}.md").write_text(markdown(r))
+    chart(r, REPORTS / f"{stem}.png")
+    print((REPORTS / f"{stem}.md").read_text())
 
 
 if __name__ == "__main__":
