@@ -90,14 +90,20 @@ def sampled(store, builder, period, kind):
 
 
 def fit_split(make, X, y, part, classifier):
-    """One model per part; a part with too few rows, or one class only, falls back to None."""
+    """One model per part. A part with too few rows, one class only, or an input that is
+    missing in every row (the trees cannot be built on it) falls back to None, which means
+    the shared model is used there."""
     models = {}
     for k in np.unique(part):
         sel = part == k
         if sel.sum() < 200 or (classifier and len(np.unique(y[sel])) < 2):
             models[int(k)] = None
             continue
-        models[int(k)] = make().fit(X[sel], y[sel])
+        Xs = X[sel]
+        if np.isnan(Xs).all(axis=0).any():  # an input never seen in this part
+            models[int(k)] = None
+            continue
+        models[int(k)] = make().fit(Xs, y[sel])
     return models
 
 
@@ -219,7 +225,8 @@ def markdown(r: dict) -> str:
                          f"{f['persistence_error_c']:.3f} | {pct(q['warned_share'])} | "
                          f"{pct(q['precision'])} |")
     lines += ["", "Each fold is scored at its version's pooled threshold. A rack or group with "
-              "too few training rows (or no threshold crossings) uses the shared model; "
+              "too few training rows, no threshold crossings, or an input missing in all its "
+              "rows uses the shared model; "
               "per fold: " + "; ".join(f"{n} {f['fallback_to_shared']}"
                                         for n, f in r["folds"].items()) + ".", ""]
     return "\n".join(lines)
