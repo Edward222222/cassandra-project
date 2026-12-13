@@ -26,6 +26,7 @@ Usage:  python -m cassandra.ml.sequence_model
 """
 from __future__ import annotations
 
+import gc
 import json
 import time
 
@@ -73,10 +74,15 @@ class TCN(nn.Module):
 
 def to_input(raw: np.ndarray, mean: np.ndarray, std: np.ndarray) -> np.ndarray:
     """(..., n_metrics, time) raw readings -> (..., 2 * n_metrics, time) scaled + missing."""
+    n = raw.shape[-2]
+    out = np.empty(raw.shape[:-2] + (2 * n, raw.shape[-1]), np.float32)
     missing = ~np.isfinite(raw)
-    scaled = (raw - mean[:, None]) / std[:, None]
+    out[..., n:, :] = missing
+    scaled = out[..., :n, :]
+    np.subtract(raw, mean[:, None], out=scaled)
+    scaled /= std[:, None]
     scaled[missing] = 0.0
-    return np.concatenate([scaled, missing.astype(np.float32)], axis=-2).astype(np.float32)
+    return out
 
 
 def windows(store, nodes, minutes) -> np.ndarray:
@@ -102,24 +108,27 @@ def train(X: np.ndarray, y: np.ndarray, holdout: np.ndarray, log=print) -> TCN:
     model = TCN(X.shape[1])
     opt = torch.optim.Adam(model.parameters(), lr=1e-3)
     loss_fn = nn.BCEWithLogitsLoss()
-    Xt, yt = torch.from_numpy(X[~holdout]), torch.from_numpy(y[~holdout].astype(np.float32))
-    Xv, yv = torch.from_numpy(X[holdout]), torch.from_numpy(y[holdout].astype(np.float32))
+    # index into X batch by batch rather than copying the training and held-out rows
+    Xall = torch.from_numpy(X)
+    yall = torch.from_numpy(y.astype(np.float32))
+    fit_rows = torch.from_numpy(np.flatnonzero(~holdout))
+    val_rows = torch.from_numpy(np.flatnonzero(holdout))
     gen = torch.Generator().manual_seed(SEED)
     best, best_state, bad = np.inf, None, 0
     for epoch in range(MAX_EPOCHS):
         model.train()
-        order = torch.randperm(len(Xt), generator=gen)
+        order = fit_rows[torch.randperm(len(fit_rows), generator=gen)]
         t0 = time.time()
         for i in range(0, len(order), BATCH):
             idx = order[i:i + BATCH]
             opt.zero_grad()
-            loss = loss_fn(model(Xt[idx])[:, -1], yt[idx])
+            loss = loss_fn(model(Xall[idx])[:, -1], yall[idx])
             loss.backward()
             opt.step()
         model.eval()
         with torch.no_grad():
-            val = float(np.mean([loss_fn(model(Xv[i:i + 8192])[:, -1], yv[i:i + 8192]).item()
-                                 for i in range(0, len(Xv), 8192)]))
+            val = float(np.mean([loss_fn(model(Xall[r])[:, -1], yall[r]).item()
+                                 for r in val_rows.split(8192)]))
         log(f"  epoch {epoch + 1}: held-out loss {val:.4f} ({time.time() - t0:.0f}s)")
         if val < best - 1e-4:
             best, bad = val, 0
@@ -142,6 +151,51 @@ def predict_series(model, store, nodes, start, stop, mean, std) -> np.ndarray:
     return torch.sigmoid(logits).numpy()[:, WINDOW - 1:]
 
 
+def fold_result(store, builder, warn_make, name, a, b, c) -> dict:
+    """Train both models on one fold and score them on its unseen month."""
+    train_p = Period(name, store.minute(a), store.minute(b))
+    keep = {}
+    orig = builder.build
+
+    def build(nodes, minutes, keep=keep, orig=orig):
+        keep["nodes"], keep["minutes"] = np.asarray(nodes), np.asarray(minutes)
+        return orig(nodes, minutes)
+
+    builder.build = build
+    rng = np.random.default_rng(SEED)
+    Xf, yw = warning_model.dataset(store, builder, train_p, N_TRAIN, rng, 0.5, LEVEL_C)
+    builder.build = orig
+    nodes, minutes, y = keep["nodes"], keep["minutes"], yw[H]
+    gbm = warn_make().fit(Xf, y)
+    del Xf
+
+    mean, std = scaling(store, train_p.start, train_p.stop)
+    Xs = to_input(windows(store, nodes, minutes), mean, std)
+    cut = train_p.start + 0.9 * (train_p.stop - train_p.start)
+    tcn = train(Xs, y, minutes >= cut, log=lambda s: print(s, flush=True))
+    del Xs
+    print(f"{name}: fitted", flush=True)
+
+    start, stop = store.minute(b) + LOOKBACK_MIN, store.minute(c)
+    n_min = stop - start
+    out = {v: np.full((config.N_NODES, n_min), np.nan, np.float32) for v in VERSIONS}
+    mins = np.arange(start, stop)
+    for lo in range(0, config.N_NODES, NODE_CHUNK):
+        nd = np.arange(lo, min(lo + NODE_CHUNK, config.N_NODES))
+        Xb = builder.build(np.repeat(nd, n_min), np.tile(mins, len(nd)))
+        out["gradient boosting"][nd] = gbm.predict_proba(Xb)[:, 1].reshape(len(nd), n_min)
+        out["TCN"][nd] = predict_series(tcn, store, nd, start, stop, mean, std)
+    print(f"{name}: predicted", flush=True)
+
+    temp = store.window(config.TARGET, start, stop)
+    days = n_min / 1440
+    fold = {"days": days, "versions": {}}
+    for v in VERSIONS:
+        curve = warning_model.threshold_curve(out[v], temp, H, level=LEVEL_C)
+        fold["versions"][v] = {"curve": curve}
+    return fold
+
+
 def run() -> dict:
     torch.set_num_threads(max(1, torch.get_num_threads()))
     store = GridStore()
@@ -152,49 +206,22 @@ def run() -> dict:
     curves = {v: {t: [] for t in THRESHOLDS} for v in VERSIONS}
     total_days = 0.0
 
+    cache = config.processed_dir() / "sequence_model_folds"
+    cache.mkdir(parents=True, exist_ok=True)
     for name, a, b, c in FOLDS:
-        train_p = Period(name, store.minute(a), store.minute(b))
-        keep = {}
-        orig = builder.build
-
-        def build(nodes, minutes, keep=keep, orig=orig):
-            keep["nodes"], keep["minutes"] = np.asarray(nodes), np.asarray(minutes)
-            return orig(nodes, minutes)
-
-        builder.build = build
-        rng = np.random.default_rng(SEED)
-        Xf, yw = warning_model.dataset(store, builder, train_p, N_TRAIN, rng, 0.5, LEVEL_C)
-        builder.build = orig
-        nodes, minutes, y = keep["nodes"], keep["minutes"], yw[H]
-        gbm = warn_make().fit(Xf, y)
-
-        mean, std = scaling(store, train_p.start, train_p.stop)
-        Xs = to_input(windows(store, nodes, minutes), mean, std)
-        cut = train_p.start + 0.9 * (train_p.stop - train_p.start)
-        tcn = train(Xs, y, minutes >= cut, log=lambda s: print(s, flush=True))
-        print(f"{name}: fitted", flush=True)
-
-        start, stop = store.minute(b) + LOOKBACK_MIN, store.minute(c)
-        n_min = stop - start
-        out = {v: np.full((config.N_NODES, n_min), np.nan, np.float32) for v in VERSIONS}
-        mins = np.arange(start, stop)
-        for lo in range(0, config.N_NODES, NODE_CHUNK):
-            nd = np.arange(lo, min(lo + NODE_CHUNK, config.N_NODES))
-            Xb = builder.build(np.repeat(nd, n_min), np.tile(mins, len(nd)))
-            out["gradient boosting"][nd] = gbm.predict_proba(Xb)[:, 1].reshape(len(nd), n_min)
-            out["TCN"][nd] = predict_series(tcn, store, nd, start, stop, mean, std)
-        print(f"{name}: predicted", flush=True)
-
-        temp = store.window(config.TARGET, start, stop)
-        days = n_min / 1440
-        total_days += days
-        fold = {"days": days, "versions": {}}
+        saved = cache / f"{name.replace(' ', '_')}_{res['commit']}.json"
+        if saved.exists():  # a fold finished by an earlier, interrupted run of this commit
+            fold = json.loads(saved.read_text())
+        else:
+            fold = fold_result(store, builder, warn_make, name, a, b, c)
+            saved.write_text(json.dumps(fold))
+            gc.collect()
+        total_days += fold["days"]
         for v in VERSIONS:
-            curve = warning_model.threshold_curve(out[v], temp, H, level=LEVEL_C)
-            for q in curve:
+            for q in fold["versions"][v]["curve"]:
                 curves[v][q["threshold"]].append(counts(q))
-            fold["versions"][v] = {"curve": curve}
         res["folds"][name] = fold
+        print(f"{name}: done", flush=True)
 
     res["pooled"] = {}
     for v in VERSIONS:
