@@ -24,7 +24,31 @@ the commit and seed it was produced with.
 | Cooling change on 29 November 2021: training before and after it | `reports/cooling_change.md` (+ `.json`, `.png`) | #97 |
 | Rack and neighbour inputs, using the published rack layout | `reports/rack_features.md` (+ `.json`, `.png`) | #99 |
 | One shared model against per-rack and per-group models | `reports/node_models.md` (+ `.json`, `.png`) | #101 |
+| Neural network (TCN) on raw readings against gradient boosting | `reports/sequence_model.md` (+ `.json`, `.png`) | #102 |
 | Experiments to improve the models | added to the evaluation table as each is run | #95 |
+
+## 2026-12-13 (neural network sequence model, experiment 9 of #95)
+- A temporal convolutional network (four causal layers, 32 channels, dilations 1-8) reads
+  the last 31 minutes of the 7 raw sensors, each scaled with the training months' mean and
+  spread, plus a missing-reading flag per sensor. It is trained on the same sampled
+  node-minutes and labels as gradient boosting, with up to 8 passes and the last 10% of the
+  training period held out to choose when to stop. Tests check that it uses only past
+  readings and that scoring a whole month in one pass equals scoring each window.
+- Pooled over the four folds, 15 minutes ahead at 75 C, at each model's best threshold:
+  - gradient boosting: 82.9% of events warned, 80.6% of alarms right, 264 false alarms a day;
+  - TCN: 65.7%, 71.4%, 380.
+- Gradient boosting is ahead along the whole trade-off curve.
+- The gap closes as training data grows: fold 1 (September only) 25.7% against 68.7% of
+  events warned; fold 4 (October to December) 89.4% against 89.3%, with 80.7% of alarms
+  right against 83.5%.
+- In folds 3 and 4 the held-out loss was still falling at the 8-pass limit, so the network
+  was not fully trained.
+- Proposed: keep gradient boosting for the final model. It is better here, simpler, and
+  far cheaper to train and run; a longer-trained network on more months is future work.
+- Running notes: CPU only, about 11 s per pass over 500,000 windows. The first full run ran
+  out of memory starting fold 4; training now indexes the data in batches instead of
+  copying it, and each finished fold is saved so an interrupted run resumes.
+- Next: the final test run (#103).
 
 ## 2026-12-13 (shared vs per-rack and per-group models, experiment 8 of #95)
 - Four versions on the four cross-validation folds, 15 minutes ahead at 75 C, all from the
