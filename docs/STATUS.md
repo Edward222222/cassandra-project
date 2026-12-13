@@ -23,7 +23,38 @@ the commit and seed it was produced with.
 | Extra inputs: other GPUs, GPU memory temperature, GPU power and clock | `reports/extra_inputs.md` (+ `.json`, `.png`) | #100 |
 | Cooling change on 29 November 2021: training before and after it | `reports/cooling_change.md` (+ `.json`, `.png`) | #97 |
 | Rack and neighbour inputs, using the published rack layout | `reports/rack_features.md` (+ `.json`, `.png`) | #99 |
+| One shared model against per-rack and per-group models | `reports/node_models.md` (+ `.json`, `.png`) | #101 |
 | Experiments to improve the models | added to the evaluation table as each is run | #95 |
+
+## 2026-12-13 (shared vs per-rack and per-group models, experiment 8 of #95)
+- Four versions on the four cross-validation folds, 15 minutes ahead at 75 C, all from the
+  same 500,000 sampled node-minutes:
+  - one shared model (as now);
+  - one model per rack (49);
+  - one model per group, with nodes split into quartiles by mean GPU 0 temperature in
+    training;
+  - one shared model plus two node-profile inputs (the node's mean temperature and share
+    of minutes at 70 C or more in training).
+- A rack or group with fewer than 20 threshold crossings, or an input missing in all its
+  rows, uses the shared model. Up to 19 racks per fold (mostly September); no groups.
+- Pooled, at each version's best threshold:
+
+  | Version | Events warned | Alarms right | False alarms a day |
+  |---|---|---|---|
+  | shared | 82.9% | 80.6% | 264 |
+  | per rack | 76.7% | 72.2% | 394 |
+  | per group | 81.6% | 78.6% | 295 |
+  | shared + node profile | 74.3% | 75.7% | 303 |
+
+- The shared model is best along the whole trade-off curve, and has the lowest forecast
+  error in every fold but one (node profile in fold 4: 1.027 against 1.030 C).
+- Splitting leaves each model with fewer examples (about 10,000 per rack), which costs
+  more than any difference between racks gains. The node profile from earlier months does
+  not carry over: a node's workload, and so its temperature, changes from month to month.
+- Proposed: keep one shared model.
+- The first run stopped in fold 3: one group had a single crossing, too few for the
+  classifier's internal validation split. Fixed by the 20-crossing minimum above.
+- Next: the sequence model (#102), then the final test run (#103).
 
 ## 2026-12-12 (rack and neighbour inputs, experiment 7 of #95)
 - Rack layout: the dataset authors publish it (ExaData repository,
