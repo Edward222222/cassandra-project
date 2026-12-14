@@ -43,12 +43,13 @@ the commit and seed it was produced with.
   right against 83.5%.
 - In folds 3 and 4 the held-out loss was still falling at the 8-pass limit, so the network
   was not fully trained.
-- Proposed: keep gradient boosting for the final model. It is better here, simpler, and
-  far cheaper to train and run; a longer-trained network on more months is future work.
+- Because the network improves with more data, it gets one more attempt before the final
+  model is chosen: October 2020 to March 2021 added, and trained for longer (#120). Until
+  then gradient boosting stays the model to beat.
 - Running notes: CPU only, about 11 s per pass over 500,000 windows. The first full run ran
   out of memory starting fold 4; training now indexes the data in batches instead of
   copying it, and each finished fold is saved so an interrupted run resumes.
-- Next: the final test run (#103).
+- Next: the network with a year of training data (#120), then the final test run (#103).
 
 ## 2026-12-13 (shared vs per-rack and per-group models, experiment 8 of #95)
 - Four versions on the four cross-validation folds, 15 minutes ahead at 75 C, all from the
