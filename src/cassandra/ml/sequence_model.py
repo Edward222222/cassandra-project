@@ -96,10 +96,19 @@ def windows(store, nodes, minutes) -> np.ndarray:
 
 
 def scaling(store, start, stop, step=97):
-    """Mean and spread of each sensor over the training period (every 97th minute)."""
-    cols = [store.window(m, start, stop)[:, ::step] for m in config.METRICS]
-    mean = np.array([np.nanmean(c) for c in cols], np.float32)
-    std = np.array([np.nanstd(c) for c in cols], np.float32)
+    """Mean and spread of each sensor over the training period (every 97th minute).
+
+    Read in blocks of whole steps, so a long period is never held in memory at once;
+    the minutes used are the same as taking every 97th minute of the whole period."""
+    block = step * 2000
+    mean, std = [], []
+    for m in config.METRICS:
+        picks = [store.window(m, lo, min(lo + block, stop))[:, ::step]
+                 for lo in range(start, stop, block)]
+        vals = np.concatenate(picks, axis=1)
+        mean.append(np.nanmean(vals))
+        std.append(np.nanstd(vals))
+    mean, std = np.array(mean, np.float32), np.array(std, np.float32)
     return mean, np.where(std > 0, std, 1).astype(np.float32)
 
 
