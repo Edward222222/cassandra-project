@@ -6,15 +6,18 @@ nothing leaks) and trains for longer. Four versions on the same four folds as th
 cross-validation, 15 minutes ahead at 75 C:
 
 - gradient boosting, as now: trained on the fold's usual months, 500,000 node-minutes;
-- gradient boosting + a year: trained from 1 October 2020 up to the same point,
-  1,000,000 node-minutes;
+- gradient boosting + a year: trained from 1 October 2020 up to the same point;
 - TCN, as now: the fold's usual months, 500,000 windows;
-- TCN + a year: from 1 October 2020, 1,000,000 windows.
+- TCN + a year: from 1 October 2020.
 
 Both TCNs may train for up to 20 passes, stopping after 3 without improvement on the
 held-out last 10% of their training period. April to August 2021 were not downloaded and
-read as missing; samples are only drawn where readings exist. Twice the samples (not more)
-keeps memory within this machine's limit; windows are stored at half precision.
+read as missing; samples are only drawn where readings exist.
+
+Every version samples the same number of node-minutes (500,000), spread over more months
+for "+ a year". In #102 the network improved from fold 1 to fold 4 with the same sample
+count, so what helped was the span of months, not the count; a larger sample also did not
+fit in this machine's memory. Windows are stored at half precision.
 
 Counts are added up across folds and the threshold chosen on the pooled results. The test
 period is not touched. Results go to ``reports/more_months.md``, ``.json`` and ``.png``.
@@ -46,7 +49,7 @@ LEVEL_C = config.THRESHOLD_C
 REPORTS = config.REPO_ROOT / "reports"
 EXT_START = pd.Timestamp("2020-10-01", tz="UTC")
 EXT_MONTHS = config.EARLY_MONTHS + config.NO_DATA_MONTHS + config.MONTHS
-N_EXT = 2 * N_TRAIN
+N_EXT = N_TRAIN
 MAX_EPOCHS, PATIENCE = 20, 3
 VERSIONS = ("gradient boosting", "gradient boosting + a year", "TCN", "TCN + a year")
 NODE_CHUNK = 49
@@ -207,8 +210,8 @@ def markdown(r: dict) -> str:
         "",
         f"Same four folds as `cross_validation.md`, 15 minutes ahead at {r['level_c']} C "
         f"({r['total_days']:.0f} days checked). \"+ a year\" adds October 2020 to March 2021 "
-        f"to each fold's training data and uses {r['rows_with_year']:,} sampled node-minutes "
-        f"instead of {r['rows_now']:,}. Both TCNs train for up to {r['max_epochs']} passes. "
+        f"to each fold's training data; every version samples {r['rows_now']:,} node-minutes. "
+        f"Both TCNs train for up to {r['max_epochs']} passes. "
         f"Seed {r['seed']}, code at commit {r['commit']}. The test period is not used.",
         "",
         "Job tables for " + ", ".join(r["job_info_unknown"]) + " are missing or incomplete, so "
