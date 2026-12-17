@@ -17,6 +17,12 @@ REPO_ROOT = Path(__file__).resolve().parents[2]
 # Months used by the project, oldest first (YY-MM, as in the archive folder names)
 MONTHS = ["21-09", "21-10", "21-11", "21-12", "22-01", "22-02", "22-03"]
 
+# Experiment #120 only: a year earlier, October 2020 to March 2021, for more training data.
+# April to August 2021 were not downloaded; on a timeline that spans them they read as
+# missing. March 2021 holds only 4 days of readings.
+EARLY_MONTHS = ["20-10", "20-11", "20-12", "21-01", "21-02", "21-03"]
+NO_DATA_MONTHS = ["21-04", "21-05", "21-06", "21-07", "21-08"]
+
 # Node-level IPMI sensors used by the forecaster
 METRICS = [
     "gpu0_core_temp",  # the quantity we forecast

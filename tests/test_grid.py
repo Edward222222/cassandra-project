@@ -88,3 +88,23 @@ def test_reduced_ganglia_grids_install_as_float32(raw, tmp_path):
     out = np.load(grid.grid_path("Gpu0_sm_clock", "22-03"))
     assert out.dtype == np.float32 and out[0, 0] == 1350 and np.isnan(out[1, 0])
     assert lines[1] == "22-02 Gpu0_sm_clock: missing"
+
+
+def test_months_without_data_read_as_missing(raw):
+    raw("21-03", [("2021-03-31 23:59:10", 60, "1")])
+    raw("21-09", [("2021-09-01 00:00:10", 55, "1")])
+    for m in ("21-03", "21-09"):
+        out = grid.grid_path("gpu0_core_temp", m)
+        out.parent.mkdir(parents=True, exist_ok=True)
+        np.save(out, grid.build_month("gpu0_core_temp", m))
+    months = ["21-03", *config.NO_DATA_MONTHS, "21-09"]
+    store = GridStore(metrics=["gpu0_core_temp"], months=months)
+    last_march = store.minute("2021-03-31 23:59")
+    sept = store.minute("2021-09-01 00:00")
+    assert store.values("gpu0_core_temp", np.array([1, 1]), np.array([last_march, sept])).tolist() \
+        == [60, 55]
+    w = store.window("gpu0_core_temp", last_march, sept + 1)
+    assert w.shape == (3, sept + 1 - last_march)
+    assert np.isnan(w[:, 1:-1]).all() and w[1, 0] == 60 and w[1, -1] == 55
+    with pytest.raises(FileNotFoundError):  # a month not declared empty must exist
+        GridStore(metrics=["gpu0_core_temp"], months=["21-02", "21-03"])

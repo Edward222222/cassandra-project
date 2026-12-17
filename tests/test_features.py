@@ -142,3 +142,16 @@ def test_rack_inputs_add_named_columns_and_use_only_the_past():
         grid[:, 61:] = 999.0
     np.testing.assert_array_equal(before, FeatureBuilder(store, rack=True).build(nodes, minutes))
     assert before[2, -1] == 5                    # node 25 is sixth from the bottom of rack 1
+
+
+def test_unknown_job_information_reads_as_missing():
+    from cassandra.ml.features import UNKNOWN
+
+    store = FakeStore()
+    age = np.full((3, 100), IDLE, np.uint16)
+    age[0, 40], age[1, 40] = 30, UNKNOWN
+    X = FeatureBuilder(store, age).build(np.array([0, 1, 2]), np.array([40, 40, 40]))
+    col = FEATURE_NAMES.index("job_age")
+    running = X[:, col - 1]
+    assert running[0] == 1 and np.isnan(running[1]) and running[2] == 0
+    assert X[0, col] == 30 and np.isnan(X[1, col]) and np.isnan(X[2, col])

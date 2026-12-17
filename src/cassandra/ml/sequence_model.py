@@ -103,7 +103,8 @@ def scaling(store, start, stop, step=97):
     return mean, np.where(std > 0, std, 1).astype(np.float32)
 
 
-def train(X: np.ndarray, y: np.ndarray, holdout: np.ndarray, log=print) -> TCN:
+def train(X: np.ndarray, y: np.ndarray, holdout: np.ndarray, log=print,
+          max_epochs: int = MAX_EPOCHS, patience: int = PATIENCE) -> TCN:
     torch.manual_seed(SEED)
     model = TCN(X.shape[1])
     opt = torch.optim.Adam(model.parameters(), lr=1e-3)
@@ -115,19 +116,19 @@ def train(X: np.ndarray, y: np.ndarray, holdout: np.ndarray, log=print) -> TCN:
     val_rows = torch.from_numpy(np.flatnonzero(holdout))
     gen = torch.Generator().manual_seed(SEED)
     best, best_state, bad = np.inf, None, 0
-    for epoch in range(MAX_EPOCHS):
+    for epoch in range(max_epochs):
         model.train()
         order = fit_rows[torch.randperm(len(fit_rows), generator=gen)]
         t0 = time.time()
         for i in range(0, len(order), BATCH):
             idx = order[i:i + BATCH]
             opt.zero_grad()
-            loss = loss_fn(model(Xall[idx])[:, -1], yall[idx])
+            loss = loss_fn(model(Xall[idx].float())[:, -1], yall[idx])
             loss.backward()
             opt.step()
         model.eval()
         with torch.no_grad():
-            val = float(np.mean([loss_fn(model(Xall[r])[:, -1], yall[r]).item()
+            val = float(np.mean([loss_fn(model(Xall[r].float())[:, -1], yall[r]).item()
                                  for r in val_rows.split(8192)]))
         log(f"  epoch {epoch + 1}: held-out loss {val:.4f} ({time.time() - t0:.0f}s)")
         if val < best - 1e-4:
@@ -135,7 +136,7 @@ def train(X: np.ndarray, y: np.ndarray, holdout: np.ndarray, log=print) -> TCN:
             best_state = {k: v.clone() for k, v in model.state_dict().items()}
         else:
             bad += 1
-            if bad >= PATIENCE:
+            if bad >= patience:
                 break
     model.load_state_dict(best_state)
     model.eval()
