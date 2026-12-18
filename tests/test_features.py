@@ -155,3 +155,19 @@ def test_unknown_job_information_reads_as_missing():
     running = X[:, col - 1]
     assert running[0] == 1 and np.isnan(running[1]) and running[2] == 0
     assert X[0, col] == 30 and np.isnan(X[1, col]) and np.isnan(X[2, col])
+
+
+def test_job_inputs_come_after_the_current_columns():
+    from cassandra.ml.features import JOB_FEATURES
+
+    class Info:
+        def values(self, nodes, minutes):
+            return np.tile(np.arange(len(JOB_FEATURES), dtype=np.float32), (len(nodes), 1))
+
+    store = FakeStore()
+    b = FeatureBuilder(store, job_info=Info())
+    X = b.build(np.array([0, 1]), np.array([40, 50]))
+    assert b.names == FEATURE_NAMES + list(JOB_FEATURES)
+    np.testing.assert_array_equal(X[:, :len(FEATURE_NAMES)],
+                                  FeatureBuilder(store).build(np.array([0, 1]), np.array([40, 50])))
+    assert X[0, len(FEATURE_NAMES):].tolist() == list(range(len(JOB_FEATURES)))

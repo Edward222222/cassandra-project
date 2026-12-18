@@ -12,9 +12,11 @@ The test period (11 January to 31 March 2022) is not touched. Results go to
 ``reports/extra_inputs.md``, ``.json`` and ``.png``.
 
 The same comparison runs for the rack and neighbour inputs (#99,
-``features.RACK_FEATURES``) with ``--inputs rack``, writing ``reports/rack_features.*``.
+``features.RACK_FEATURES``) with ``--inputs rack``, writing ``reports/rack_features.*``,
+and for the job inputs (#122, ``features.JOB_FEATURES``) with ``--inputs job``, writing
+``reports/job_inputs.*``.
 
-Usage:  python -m cassandra.ml.extra_inputs [--inputs extra|rack]
+Usage:  python -m cassandra.ml.extra_inputs [--inputs extra|rack|job]
 """
 from __future__ import annotations
 
@@ -24,6 +26,7 @@ import json
 import numpy as np
 
 from cassandra import config
+from cassandra.data.job_features import JobInfo
 from cassandra.data.store import GridStore
 from cassandra.ml import model_store, warning_model
 from cassandra.ml.cross_validation import FOLDS, NODE_CHUNK, H, counts, pct, pool
@@ -31,6 +34,7 @@ from cassandra.ml.features import (
     EXTRA_FEATURES,
     EXTRA_METRICS,
     FEATURE_NAMES,
+    JOB_FEATURES,
     RACK_FEATURES,
     FeatureBuilder,
     load_job_age,
@@ -59,13 +63,18 @@ SPECS = {
     "rack": {"metrics": [], "builder": {"rack": True}, "features": RACK_FEATURES,
              "stem": "rack_features", "title": "Rack and neighbour inputs",
              "noun": "rack", "heading": "Rack inputs"},
+    "job": {"metrics": [], "builder": lambda: {"job_info": JobInfo()},
+            "features": JOB_FEATURES, "stem": "job_inputs",
+            "title": "Job inputs: what each job asked for, and its sibling jobs",
+            "noun": "job", "heading": "Job inputs"},
 }
 
 
 def run(inputs: str = "extra") -> dict:
     spec = SPECS[inputs]
     store = GridStore(metrics=config.METRICS + spec["metrics"])
-    builder = FeatureBuilder(store, load_job_age(store), **spec["builder"])
+    kwargs = spec["builder"]() if callable(spec["builder"]) else spec["builder"]
+    builder = FeatureBuilder(store, load_job_age(store), **kwargs)
     gbm_settings = model_store.info(f"gbm_h{H}")["settings"]
     warn_settings = model_store.info(f"warn_h{H}")["settings"]
     res = {"commit": git_commit(), "seed": SEED, "horizon_min": H, "level_c": LEVEL_C,
