@@ -16,6 +16,8 @@ today's 75 C alert, earlier alerts at 70 and 72 C, the trend line, and "stays th
 This is the only time the test period is scored. Results go to ``reports/final_test.md``,
 ``.json`` and ``.png``.
 
+Predictions are kept on disk as they are made, so an interrupted run resumes.
+
 Usage:  python -m cassandra.ml.final_test
 """
 from __future__ import annotations
@@ -23,6 +25,7 @@ from __future__ import annotations
 import json
 import time
 
+import joblib
 import numpy as np
 
 from cassandra import config
@@ -61,13 +64,24 @@ def fit(store, builder, train) -> dict:
     return models
 
 
-def predict(store, builder, models, start, stop) -> dict:
-    """Every node-minute of [start, stop), kept at half precision to fit in memory."""
+def predict(store, builder, models, start, stop, cache) -> dict:
+    """Every node-minute of [start, stop), at half precision, kept on disk in ``cache``.
+
+    Each block of nodes is marked done as it finishes, so a run that is interrupted (the
+    machine restarting) carries on from the next block instead of starting again."""
     n_min = stop - start
-    out = {(n, h): np.full((config.N_NODES, n_min), np.nan, np.float16)
-           for n in ["trend", *FAMILIES, "warn"] for h in config.HORIZONS_MIN}
+    out = {}
+    for n in ["trend", *FAMILIES, "warn"]:
+        for h in config.HORIZONS_MIN:
+            f = cache / f"{n}_h{h}.npy"
+            out[n, h] = (np.load(f, mmap_mode="r+") if f.exists() else
+                         np.lib.format.open_memmap(f, "w+", np.float16, (config.N_NODES, n_min)))
+    done_file = cache / "done.txt"
+    done = set(map(int, done_file.read_text().split())) if done_file.exists() else set()
     minutes = np.arange(start, stop)
     for lo in range(0, config.N_NODES, NODE_CHUNK):
+        if lo in done:
+            continue
         nodes = np.arange(lo, min(lo + NODE_CHUNK, config.N_NODES))
         X = builder.build(np.repeat(nodes, n_min), np.tile(minutes, len(nodes)))
         for h in config.HORIZONS_MIN:
@@ -76,15 +90,23 @@ def predict(store, builder, models, start, stop) -> dict:
                 out[family, h][nodes] = models[family, h][1].predict(X).reshape(len(nodes), n_min)
             out["warn", h][nodes] = (models["warn", h][1].predict_proba(X)[:, 1]
                                      .reshape(len(nodes), n_min))
-        if lo % 196 == 0:
-            print(f"predicted nodes {lo}-{nodes[-1]}", flush=True)
+        for a in out.values():
+            a.flush()
+        with done_file.open("a") as fh:
+            fh.write(f"{lo}\n")
+        print(f"predicted nodes {lo}-{nodes[-1]}", flush=True)
     return out
 
 
-def score_minutes(store, builder, p) -> dict:
-    models = fit(store, builder, p["train_final"])
+def score_minutes(store, builder, p, cache) -> dict:
+    saved = cache / "models.joblib"
+    if saved.exists():  # an interrupted run of this commit already fitted them
+        models = joblib.load(saved)
+    else:
+        models = fit(store, builder, p["train_final"])
+        joblib.dump(models, saved)
     start, stop = p["test"].start + LOOKBACK_MIN, p["test"].stop
-    preds = predict(store, builder, models, start, stop)
+    preds = predict(store, builder, models, start, stop, cache)
     temp = store.window(config.TARGET, start, stop)
     known = np.isfinite(temp)
     res = {"settings": {f"{f}_h{h}": m[0] for (f, h), m in models.items()}, "horizons": {},
@@ -143,7 +165,9 @@ def run() -> dict:
     p = periods(store)
     res = {"commit": git_commit(), "seed": SEED, "train_samples": N_TRAIN,
            "period": "test (11 January to 31 March 2022)"}
-    res["minutes"] = score_minutes(store, FeatureBuilder(store, load_job_age(store)), p)
+    cache = config.processed_dir() / f"final_test_{res['commit']}"
+    cache.mkdir(parents=True, exist_ok=True)
+    res["minutes"] = score_minutes(store, FeatureBuilder(store, load_job_age(store)), p, cache)
     res["job_starts"] = score_job_starts(store, p)
     res["run_seconds"] = round(time.time() - t0)
     return res
