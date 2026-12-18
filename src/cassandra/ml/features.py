@@ -63,6 +63,20 @@ EXTRA_FEATURES: dict[str, str] = {
 }
 EXTRA_METRICS = [*OTHER_GPUS, "gpu0_mem_temp", *config.GANGLIA_METRICS]
 
+# Job inputs tested in #122 (``cassandra.data.job_features``), added after any other columns
+# when the builder is given a JobInfo. All known when the job starts.
+JOB_FEATURES: dict[str, str] = {
+    "jobs_on_node": "Number of jobs running on the node now",
+    "job_nodes": "Nodes the current job asked for",
+    "job_gpus_per_node": "GPUs per node the current job asked for",
+    "job_time_limit": "Time limit the current job asked for (min)",
+    "job_partition": "Partition the current job was submitted to (code)",
+    "job_qos": "Quality-of-service level of the current job (code)",
+    "job_in_array": "1 if the current job is part of a job array",
+    "job_siblings_peak": "Mean hottest GPU 0 reading of the job's finished array siblings (C)",
+    "job_siblings_hot": "Share of the job's finished array siblings that reached 75 C",
+}
+
 # Rack and neighbour inputs tested in #99 (room layout in ``cassandra.data.racks``), added
 # after any other columns when ``rack=True``.
 RACK_FEATURES: dict[str, str] = {
@@ -110,16 +124,27 @@ def load_job_age(store: GridStore) -> np.ndarray:
     return np.load(path, mmap_mode="r")
 
 
+def never_seen(*Xs: np.ndarray) -> np.ndarray:
+    """Columns that are missing in every row of any of the training sets.
+
+    Gradient-boosted trees cannot be built on such a column (for example, no job in a fold's
+    training months had finished array siblings). Callers set these columns to 0 in training
+    and scoring alike, which leaves the model unchanged everywhere else."""
+    return np.flatnonzero(np.logical_or.reduce([np.isnan(X).all(axis=0) for X in Xs]))
+
+
 class FeatureBuilder:
     def __init__(self, store: GridStore, job_age: np.ndarray | None = None, extra: bool = False,
-                 rack: bool = False):
+                 rack: bool = False, job_info=None):
         self.store = store
         self.job_age = job_age
         self.extra = extra
         self.rack = rack
+        self.job_info = job_info
         self._summaries = None
         self.names = (FEATURE_NAMES + (list(EXTRA_FEATURES) if extra else [])
-                      + (list(RACK_FEATURES) if rack else []))
+                      + (list(RACK_FEATURES) if rack else [])
+                      + (list(JOB_FEATURES) if job_info is not None else []))
 
     def _v(self, metric, nodes, minutes, back=0):
         return self.store.values(metric, nodes, minutes - back)
@@ -163,6 +188,8 @@ class FeatureBuilder:
             cols += self._extra(nodes, minutes)
         if self.rack:
             cols += self._rack(nodes, minutes, temp, power)
+        if self.job_info is not None:
+            cols += list(self.job_info.values(nodes, minutes).T)
         return np.column_stack(cols).astype(np.float32)
 
     def _rack(self, nodes, minutes, temp, power) -> list[np.ndarray]:

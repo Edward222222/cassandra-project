@@ -12,9 +12,11 @@ The test period (11 January to 31 March 2022) is not touched. Results go to
 ``reports/extra_inputs.md``, ``.json`` and ``.png``.
 
 The same comparison runs for the rack and neighbour inputs (#99,
-``features.RACK_FEATURES``) with ``--inputs rack``, writing ``reports/rack_features.*``.
+``features.RACK_FEATURES``) with ``--inputs rack``, writing ``reports/rack_features.*``,
+and for the job inputs (#122, ``features.JOB_FEATURES``) with ``--inputs job``, writing
+``reports/job_inputs.*``.
 
-Usage:  python -m cassandra.ml.extra_inputs [--inputs extra|rack]
+Usage:  python -m cassandra.ml.extra_inputs [--inputs extra|rack|job]
 """
 from __future__ import annotations
 
@@ -24,6 +26,7 @@ import json
 import numpy as np
 
 from cassandra import config
+from cassandra.data.job_features import JobInfo
 from cassandra.data.store import GridStore
 from cassandra.ml import model_store, warning_model
 from cassandra.ml.cross_validation import FOLDS, NODE_CHUNK, H, counts, pct, pool
@@ -31,9 +34,11 @@ from cassandra.ml.features import (
     EXTRA_FEATURES,
     EXTRA_METRICS,
     FEATURE_NAMES,
+    JOB_FEATURES,
     RACK_FEATURES,
     FeatureBuilder,
     load_job_age,
+    never_seen,
 )
 from cassandra.ml.forecasters import CANDIDATES, SEED
 from cassandra.ml.metrics import accuracy
@@ -59,13 +64,18 @@ SPECS = {
     "rack": {"metrics": [], "builder": {"rack": True}, "features": RACK_FEATURES,
              "stem": "rack_features", "title": "Rack and neighbour inputs",
              "noun": "rack", "heading": "Rack inputs"},
+    "job": {"metrics": [], "builder": lambda: {"job_info": JobInfo()},
+            "features": JOB_FEATURES, "stem": "job_inputs",
+            "title": "Job inputs: what each job asked for, and its sibling jobs",
+            "noun": "job", "heading": "Job inputs"},
 }
 
 
 def run(inputs: str = "extra") -> dict:
     spec = SPECS[inputs]
     store = GridStore(metrics=config.METRICS + spec["metrics"])
-    builder = FeatureBuilder(store, load_job_age(store), **spec["builder"])
+    kwargs = spec["builder"]() if callable(spec["builder"]) else spec["builder"]
+    builder = FeatureBuilder(store, load_job_age(store), **kwargs)
     gbm_settings = model_store.info(f"gbm_h{H}")["settings"]
     warn_settings = model_store.info(f"warn_h{H}")["settings"]
     res = {"commit": git_commit(), "seed": SEED, "horizon_min": H, "level_c": LEVEL_C,
@@ -80,6 +90,9 @@ def run(inputs: str = "extra") -> dict:
         X, _, ys = dataset(store, builder, train, N_TRAIN, rng, warm_share=0.5)
         rng = np.random.default_rng(SEED)
         Xw, yw = warning_model.dataset(store, builder, train, N_TRAIN, rng, 0.5, LEVEL_C)
+        blank = never_seen(X, Xw)
+        X[:, blank] = 0
+        Xw[:, blank] = 0
         for v in VERSIONS:
             models[("gbm", v)] = CANDIDATES["gbm"][gbm_settings]().fit(cols(X, v), ys[H])
             models[("warn", v)] = warning_model.CANDIDATES[warn_settings]().fit(
@@ -93,6 +106,7 @@ def run(inputs: str = "extra") -> dict:
         for lo in range(0, config.N_NODES, NODE_CHUNK):
             nodes = np.arange(lo, min(lo + NODE_CHUNK, config.N_NODES))
             Xb = builder.build(np.repeat(nodes, n_min), np.tile(minutes, len(nodes)))
+            Xb[:, blank] = 0
             for (kind, v), m in models.items():
                 pred = (m.predict(cols(Xb, v)) if kind == "gbm"
                         else m.predict_proba(cols(Xb, v))[:, 1])
@@ -106,7 +120,8 @@ def run(inputs: str = "extra") -> dict:
         future = np.full_like(temp, np.nan)
         future[:, :-H] = temp[:, H:]
         mask = known & np.isfinite(future)
-        fold = {"days": days, "versions": {}}
+        fold = {"days": days, "inputs_never_seen": [builder.names[i] for i in blank],
+                "versions": {}}
         if "Gpu0_power_usage" in store.metrics:
             cover = np.isfinite(store.window("Gpu0_power_usage", start, stop))[mask].mean()
             fold["gpu_power_coverage"] = float(cover)

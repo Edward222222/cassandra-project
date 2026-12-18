@@ -26,7 +26,38 @@ the commit and seed it was produced with.
 | One shared model against per-rack and per-group models | `reports/node_models.md` (+ `.json`, `.png`) | #101 |
 | Neural network (TCN) on raw readings against gradient boosting | `reports/sequence_model.md` (+ `.json`, `.png`) | #102 |
 | A year of extra training data (October 2020 to March 2021) for both models | `reports/more_months.md` (+ `.json`, `.png`) | #120 |
+| Job inputs: risk at each job start, and the minute-by-minute warning | `reports/job_start.md`, `reports/job_inputs.md` (+ `.json`, `.png`) | #122 |
 | Experiments to improve the models | added to the evaluation table as each is run | #95 |
+
+## 2026-12-18 (job inputs, experiment 11 of #95)
+- Until now the model knew only whether a job was running on a node and for how long. The job
+  table also records what each job asked for, all known when it starts: nodes, GPUs per node,
+  time limit, partition and QoS. These are now kept (`gpus_per_node` parsed from
+  `tres_per_node`) and laid out per node and minute (`cassandra.data.job_features`), with
+  the most recently started job describing a shared node. Job-array ids are pseudonymised
+  like job ids; no user information is used.
+- A first look over 700,000 jobs: jobs on one node pushed GPU 0 to 75 C 0.7% of the time,
+  jobs on more than 16 nodes 17% of the time.
+- Job arrays are only recorded from December 2021, so the sibling inputs (how hot finished
+  jobs of the same array ran) were empty in folds 1-3 and set to 0 there.
+- Check 1, at each job start: will the node reach 75 C in the job's first hour? 676,444 starts
+  in the four folds, 0.9% went hot.
+
+  | Score at the start | ROC AUC | Average precision |
+  |---|---|---|
+  | temperature now | 0.667 | 0.094 |
+  | classifier, current inputs | 0.703 | 0.128 |
+  | classifier + job inputs | 0.760 | 0.189 |
+
+  Flagging the riskiest starts to catch 1 in 5 hot ones, about 45% of flags are right with
+  job inputs against about 15% without. Catching most hot starts still means many flags.
+- Check 2, the usual minute-by-minute warning, 15 minutes ahead: no meaningful difference
+  (at 0.30: 83.2% of events warned against 84.3%, 80.7% of alarms right against 79.4%, 262
+  false alarms a day against 285; best F1 0.819 against 0.818). Once a job is running, its
+  effect is already in the node's own readings.
+- Proposed: keep the minute-by-minute warning as it is, and add the job-start classifier for
+  the rule layer's hold decision, where the job inputs help.
+- Next: the final test run (#103).
 
 ## 2026-12-17 (a year of extra training data, experiment 10 of #95)
 - Added October 2020 to March 2021 (GPU 0 temperature covered for 76-98% of node-minutes;
