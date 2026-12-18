@@ -1,0 +1,163 @@
+{
+  "commit": "1359775",
+  "seed": 42,
+  "ahead_min": 60,
+  "level_c": 75,
+  "folds": {
+    "fold 1": {
+      "training_starts": 290475,
+      "inputs_never_seen": [
+        "job_siblings_peak",
+        "job_siblings_hot"
+      ],
+      "scores": {
+        "temperature now": {
+          "starts": 155637,
+          "hot_share": 0.008359194793011945,
+          "roc_auc": 0.680581161212216,
+          "average_precision": 0.0820392594661087,
+          "precision_at_50": 0.016550672601628017,
+          "precision_at_80": 0.011283193013931068
+        },
+        "classifier": {
+          "starts": 155637,
+          "hot_share": 0.008359194793011945,
+          "roc_auc": 0.7415157385234376,
+          "average_precision": 0.16882931418789468,
+          "precision_at_50": 0.029097572967416083,
+          "precision_at_80": 0.012846434559621265
+        },
+        "classifier + job inputs": {
+          "starts": 155637,
+          "hot_share": 0.008359194793011945,
+          "roc_auc": 0.7160833832824174,
+          "average_precision": 0.16505633651371723,
+          "precision_at_50": 0.0258877798544558,
+          "precision_at_80": 0.011187172901464757
+        }
+      }
+    },
+    "fold 2": {
+      "training_starts": 156191,
+      "inputs_never_seen": [
+        "job_siblings_peak",
+        "job_siblings_hot"
+      ],
+      "scores": {
+        "temperature now": {
+          "starts": 226533,
+          "hot_share": 0.008087121964570284,
+          "roc_auc": 0.685854596556639,
+          "average_precision": 0.16783441978898417,
+          "precision_at_50": 0.014723324846203723,
+          "precision_at_80": 0.010910913862758397
+        },
+        "classifier": {
+          "starts": 226533,
+          "hot_share": 0.008087121964570284,
+          "roc_auc": 0.7579144499816535,
+          "average_precision": 0.20997955051690384,
+          "precision_at_50": 0.026314279155188247,
+          "precision_at_80": 0.01372839136216358
+        },
+        "classifier + job inputs": {
+          "starts": 226533,
+          "hot_share": 0.008087121964570284,
+          "roc_auc": 0.8184094408116801,
+          "average_precision": 0.22657026572295555,
+          "precision_at_50": 0.05110181311018131,
+          "precision_at_80": 0.019024137036075785
+        }
+      }
+    },
+    "fold 3": {
+      "training_starts": 300000,
+      "inputs_never_seen": [
+        "job_siblings_peak",
+        "job_siblings_hot"
+      ],
+      "scores": {
+        "temperature now": {
+          "starts": 231104,
+          "hot_share": 0.009753184713375796,
+          "roc_auc": 0.6364667236882688,
+          "average_precision": 0.04421566399930382,
+          "precision_at_50": 0.01507035860190649,
+          "precision_at_80": 0.01203405133496711
+        },
+        "classifier": {
+          "starts": 231104,
+          "hot_share": 0.009753184713375796,
+          "roc_auc": 0.6544782009658648,
+          "average_precision": 0.05421853976375655,
+          "precision_at_50": 0.01762354368554496,
+          "precision_at_80": 0.011992570973733086
+        },
+        "classifier + job inputs": {
+          "starts": 231104,
+          "hot_share": 0.009753184713375796,
+          "roc_auc": 0.776882364253659,
+          "average_precision": 0.15713225745696288,
+          "precision_at_50": 0.038250067879446105,
+          "precision_at_80": 0.01729957805907173
+        }
+      }
+    },
+    "fold 4": {
+      "training_starts": 300000,
+      "inputs_never_seen": [],
+      "scores": {
+        "temperature now": {
+          "starts": 63170,
+          "hot_share": 0.008136773785024537,
+          "roc_auc": 0.654760503774796,
+          "average_precision": 0.1000557007637902,
+          "precision_at_50": 0.01215261854535449,
+          "precision_at_80": 0.010767022149302707
+        },
+        "classifier": {
+          "starts": 63170,
+          "hot_share": 0.008136773785024537,
+          "roc_auc": 0.6916566289452033,
+          "average_precision": 0.15739044724741377,
+          "precision_at_50": 0.018126675130483848,
+          "precision_at_80": 0.010790707419920904
+        },
+        "classifier + job inputs": {
+          "starts": 63170,
+          "hot_share": 0.008136773785024537,
+          "roc_auc": 0.7923256082002201,
+          "average_precision": 0.3034982525972103,
+          "precision_at_50": 0.05983701979045401,
+          "precision_at_80": 0.014137895707407028
+        }
+      }
+    }
+  },
+  "pooled": {
+    "temperature now": {
+      "starts": 676444,
+      "hot_share": 0.008723560265151292,
+      "roc_auc": 0.6665873536835576,
+      "average_precision": 0.09433123531386858,
+      "precision_at_50": 0.014952096435535916,
+      "precision_at_80": 0.011709532580313486
+    },
+    "classifier": {
+      "starts": 676444,
+      "hot_share": 0.008723560265151292,
+      "roc_auc": 0.7028176721612327,
+      "average_precision": 0.12783024006534438,
+      "precision_at_50": 0.02026711689452589,
+      "precision_at_80": 0.01213479334616541
+    },
+    "classifier + job inputs": {
+      "starts": 676444,
+      "hot_share": 0.008723560265151292,
+      "roc_auc": 0.7598066604766747,
+      "average_precision": 0.18900377825573086,
+      "precision_at_50": 0.03467236902398045,
+      "precision_at_80": 0.015007025106012347
+    }
+  }
+}
