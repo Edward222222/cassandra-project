@@ -33,7 +33,7 @@ from cassandra.data.job_features import JobInfo, folder
 from cassandra.data.store import GridStore
 from cassandra.ml import model_store, warning_model
 from cassandra.ml.cross_validation import FOLDS, H, pct
-from cassandra.ml.features import FEATURE_NAMES, FeatureBuilder, load_job_age
+from cassandra.ml.features import FEATURE_NAMES, FeatureBuilder, load_job_age, never_seen
 from cassandra.ml.forecasters import SEED
 from cassandra.ml.split import LOOKBACK_MIN
 from cassandra.ml.train_forecasters import git_commit
@@ -95,6 +95,9 @@ def run() -> dict:
         check = starts(store, store.minute(b) + LOOKBACK_MIN, store.minute(c))
         Xt = withjob.build(train["node"].to_numpy(), train["minute"].to_numpy())
         Xc = withjob.build(check["node"].to_numpy(), check["minute"].to_numpy())
+        blank = never_seen(Xt)
+        Xt[:, blank] = 0
+        Xc[:, blank] = 0
         n_base = len(FEATURE_NAMES)
         if withjob.names[:n_base] != FEATURE_NAMES:
             raise ValueError("job inputs must come after the current inputs")
@@ -105,6 +108,7 @@ def run() -> dict:
              "classifier": clf.predict_proba(Xc[:, :n_base])[:, 1],
              "classifier + job inputs": clf_job.predict_proba(Xc)[:, 1]}
         res["folds"][name] = {"training_starts": int(len(train)),
+                              "inputs_never_seen": [withjob.names[i] for i in blank],
                               "scores": {k: scores_at(y, v) for k, v in s.items()}}
         pooled["y"].append(y)
         for k in SCORES:

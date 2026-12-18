@@ -38,6 +38,7 @@ from cassandra.ml.features import (
     RACK_FEATURES,
     FeatureBuilder,
     load_job_age,
+    never_seen,
 )
 from cassandra.ml.forecasters import CANDIDATES, SEED
 from cassandra.ml.metrics import accuracy
@@ -89,6 +90,9 @@ def run(inputs: str = "extra") -> dict:
         X, _, ys = dataset(store, builder, train, N_TRAIN, rng, warm_share=0.5)
         rng = np.random.default_rng(SEED)
         Xw, yw = warning_model.dataset(store, builder, train, N_TRAIN, rng, 0.5, LEVEL_C)
+        blank = never_seen(X, Xw)
+        X[:, blank] = 0
+        Xw[:, blank] = 0
         for v in VERSIONS:
             models[("gbm", v)] = CANDIDATES["gbm"][gbm_settings]().fit(cols(X, v), ys[H])
             models[("warn", v)] = warning_model.CANDIDATES[warn_settings]().fit(
@@ -102,6 +106,7 @@ def run(inputs: str = "extra") -> dict:
         for lo in range(0, config.N_NODES, NODE_CHUNK):
             nodes = np.arange(lo, min(lo + NODE_CHUNK, config.N_NODES))
             Xb = builder.build(np.repeat(nodes, n_min), np.tile(minutes, len(nodes)))
+            Xb[:, blank] = 0
             for (kind, v), m in models.items():
                 pred = (m.predict(cols(Xb, v)) if kind == "gbm"
                         else m.predict_proba(cols(Xb, v))[:, 1])
@@ -115,7 +120,8 @@ def run(inputs: str = "extra") -> dict:
         future = np.full_like(temp, np.nan)
         future[:, :-H] = temp[:, H:]
         mask = known & np.isfinite(future)
-        fold = {"days": days, "versions": {}}
+        fold = {"days": days, "inputs_never_seen": [builder.names[i] for i in blank],
+                "versions": {}}
         if "Gpu0_power_usage" in store.metrics:
             cover = np.isfinite(store.window("Gpu0_power_usage", start, stop))[mask].mean()
             fold["gpu_power_coverage"] = float(cover)

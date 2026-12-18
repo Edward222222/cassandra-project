@@ -171,3 +171,12 @@ def test_job_inputs_come_after_the_current_columns():
     np.testing.assert_array_equal(X[:, :len(FEATURE_NAMES)],
                                   FeatureBuilder(store).build(np.array([0, 1]), np.array([40, 50])))
     assert X[0, len(FEATURE_NAMES):].tolist() == list(range(len(JOB_FEATURES)))
+
+
+def test_never_seen_finds_columns_missing_in_every_row():
+    from cassandra.ml.features import never_seen
+
+    a = np.array([[1, np.nan, np.nan], [2, np.nan, 3]])
+    b = np.array([[1, 2, np.nan]])
+    assert never_seen(a).tolist() == [1]
+    assert never_seen(a, b).tolist() == [1, 2]

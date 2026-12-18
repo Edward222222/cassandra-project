@@ -124,6 +124,15 @@ def load_job_age(store: GridStore) -> np.ndarray:
     return np.load(path, mmap_mode="r")
 
 
+def never_seen(*Xs: np.ndarray) -> np.ndarray:
+    """Columns that are missing in every row of any of the training sets.
+
+    Gradient-boosted trees cannot be built on such a column (for example, no job in a fold's
+    training months had finished array siblings). Callers set these columns to 0 in training
+    and scoring alike, which leaves the model unchanged everywhere else."""
+    return np.flatnonzero(np.logical_or.reduce([np.isnan(X).all(axis=0) for X in Xs]))
+
+
 class FeatureBuilder:
     def __init__(self, store: GridStore, job_age: np.ndarray | None = None, extra: bool = False,
                  rack: bool = False, job_info=None):
