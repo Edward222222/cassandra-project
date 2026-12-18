@@ -24,11 +24,14 @@ from cassandra.data.pseudonymise import Pseudonymiser
 RAW_COLUMNS = [
     "job_id", "user_id", "job_state", "partition", "qos",
     "submit_time", "start_time", "end_time", "time_limit_str", "num_nodes", "nodes",
+    "tres_per_node", "array_job_id",
 ]
 OUTPUT_COLUMNS = [
     "job", "user", "job_state", "partition", "qos",
     "submit_time", "start_time", "end_time", "time_limit_min", "num_nodes", "nodes",
+    "gpus_per_node", "array",
 ]
+_GPUS = re.compile(r"gpu:(\d+)")
 
 _NODE_TOKEN = re.compile(r"(\d+)(?:-(\d+))?")
 
@@ -41,6 +44,12 @@ def parse_nodes(text) -> list[int]:
     for lo, hi in _NODE_TOKEN.findall(str(text)):
         nodes.extend(range(int(lo), int(hi or lo) + 1))
     return nodes
+
+
+def parse_gpus(text) -> float:
+    """GPUs requested per node from 'gres:gpu:4' (largest if listed twice); none -> NaN."""
+    found = _GPUS.findall(str(text)) if isinstance(text, str) else []
+    return float(max(int(g) for g in found)) if found else np.nan
 
 
 def parse_time_limit(text) -> float:
@@ -84,6 +93,9 @@ def build(months=None, pseudonymiser: Pseudonymiser | None = None) -> pd.DataFra
             "time_limit_min": raw["time_limit_str"].map(parse_time_limit),
             "num_nodes": raw["num_nodes"],
             "nodes": raw["nodes"].map(parse_nodes),
+            "gpus_per_node": raw["tres_per_node"].map(parse_gpus),
+            # job arrays share an array id; a job that is not in an array has its own
+            "array": pseudo.job(raw["array_job_id"]),
         })
         frames.append(out)
         del raw  # raw identifiers never leave this function

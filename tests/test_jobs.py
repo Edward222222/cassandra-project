@@ -69,6 +69,8 @@ def raw_jobs(tmp_path, monkeypatch):
         "time_limit_str": ["30", "6:00"],
         "num_nodes": pa.array([2, 1], pa.uint16()),
         "nodes": ["[3, 4]", None],
+        "tres_per_node": ["gres:gpu:4", "gres:gpu:1"],
+        "array_job_id": pa.array([5866218, 7777001], pa.uint32()),  # array id is a job id too
     })
     path = config.job_file("22-03")
     path.parent.mkdir(parents=True)
@@ -81,7 +83,7 @@ def test_no_raw_identifiers_in_output(raw_jobs):
     assert list(out.columns) == jobs.OUTPUT_COLUMNS
     assert "user_id" not in out and "job_id" not in out and "group_id" not in out
     text = out.astype(str).to_string()
-    for raw in ["5866218", "2459560", "1234", "1733", "25200"]:
+    for raw in ["5866218", "2459560", "1234", "1733", "25200", "7777001"]:
         assert raw not in text, f"raw identifier {raw} leaked into processed data"
 
 
@@ -99,3 +101,10 @@ def test_jobs_align_to_grid(raw_jobs, monkeypatch):
     assert jn["start_min"].tolist() == [10, 10] and jn["end_min"].tolist() == [20, 20]
     busy = job_grid.busy_grid(jn, 60)
     assert busy[3, 10:20].all() and not busy[3, 20:].any() and not busy[0].any()
+
+
+def test_job_request_and_array_are_kept_without_raw_ids(raw_jobs):
+    out = jobs.build(months=["22-03"], pseudonymiser=Pseudonymiser(KEY_A))
+    assert out["gpus_per_node"].tolist() == [4, 1]
+    assert out.loc[0, "array"] == out.loc[0, "job"]     # not in an array: its own id
+    assert out.loc[1, "array"] != out.loc[1, "job"]
