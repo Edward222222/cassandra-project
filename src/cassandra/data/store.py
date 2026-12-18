@@ -23,9 +23,15 @@ class GridStore:
         self.offsets = np.concatenate([[0], np.cumsum(sizes)])  # minute where each month starts
         self.n_minutes = int(self.offsets[-1])
         self._grids = {
-            metric: [np.load(grid_path(metric, m), mmap_mode="r") for m in self.months]
-            for metric in self.metrics
+            metric: [self._load(metric, m) for m in self.months] for metric in self.metrics
         }
+
+    @staticmethod
+    def _load(metric: str, month: str):
+        """Memory-mapped grid; None for a month known to have no data (read as missing)."""
+        if month in config.NO_DATA_MONTHS and not grid_path(metric, month).exists():
+            return None
+        return np.load(grid_path(metric, month), mmap_mode="r")
 
     def minute(self, ts) -> int:
         """Minute index of a timestamp on the joined timeline (naive times are taken as UTC)."""
@@ -46,7 +52,7 @@ class GridStore:
         month_idx = np.searchsorted(self.offsets, minutes, side="right") - 1
         for i, grid in enumerate(self._grids[metric]):
             sel = inside & (month_idx == i)
-            if sel.any():
+            if sel.any() and grid is not None:
                 out[sel] = grid[nodes[sel], minutes[sel] - self.offsets[i]]
         return out
 
@@ -56,5 +62,7 @@ class GridStore:
         for i, grid in enumerate(self._grids[metric]):
             lo, hi = max(start, self.offsets[i]), min(stop, self.offsets[i + 1])
             if lo < hi:
-                parts.append(np.asarray(grid[:, lo - self.offsets[i]:hi - self.offsets[i]]))
+                parts.append(np.full((config.N_NODES, hi - lo), np.nan, np.float32)
+                             if grid is None
+                             else np.asarray(grid[:, lo - self.offsets[i]:hi - self.offsets[i]]))
         return np.concatenate(parts, axis=1) if parts else np.empty((config.N_NODES, 0), np.float32)

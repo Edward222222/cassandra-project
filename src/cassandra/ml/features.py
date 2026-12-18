@@ -18,6 +18,7 @@ from cassandra.data.store import GridStore
 TEMP_LAGS = (1, 2, 5, 10, 15, 30)
 POWER_LAGS = (1, 2, 5, 10, 15)
 IDLE = np.iinfo(np.uint16).max  # "no job running" in the job-age grid
+UNKNOWN = IDLE - 1  # job table missing or incomplete: whether a job runs is not known
 
 # name -> plain-English description (used in reports/features.md)
 FEATURES: dict[str, str] = {
@@ -149,6 +150,8 @@ class FeatureBuilder:
         if self.job_age is not None:
             age = self.job_age[nodes, minutes].astype(np.float32)
             running = (age != IDLE).astype(np.float32)
+            unknown = age == UNKNOWN
+            running[unknown] = np.nan
             cols += [running, np.where(running == 1, age, np.nan).astype(np.float32)]
         else:
             cols += [np.full(len(nodes), np.nan, np.float32)] * 2

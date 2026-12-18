@@ -25,7 +25,39 @@ the commit and seed it was produced with.
 | Rack and neighbour inputs, using the published rack layout | `reports/rack_features.md` (+ `.json`, `.png`) | #99 |
 | One shared model against per-rack and per-group models | `reports/node_models.md` (+ `.json`, `.png`) | #101 |
 | Neural network (TCN) on raw readings against gradient boosting | `reports/sequence_model.md` (+ `.json`, `.png`) | #102 |
+| A year of extra training data (October 2020 to March 2021) for both models | `reports/more_months.md` (+ `.json`, `.png`) | #120 |
 | Experiments to improve the models | added to the evaluation table as each is run | #95 |
+
+## 2026-12-17 (a year of extra training data, experiment 10 of #95)
+- Added October 2020 to March 2021 (GPU 0 temperature covered for 76-98% of node-minutes;
+  March 2021 only 4 days). April to August 2021 were not downloaded: the timeline reads
+  them as missing (`config.NO_DATA_MONTHS`), and samples are only drawn where readings exist.
+- Job tables for October and November 2020 and February 2021 are incomplete (November 2020:
+  a job on 28% of node-minutes, and node power almost the same with or without one); March
+  2021 has none. Those months' job inputs are marked unknown rather than idle.
+- Four versions on the four cross-validation folds, 15 minutes ahead at 75 C, each from
+  500,000 sampled node-minutes; both networks may train for up to 20 passes. Pooled, at each
+  version's best threshold:
+
+  | Version | Events warned | Alarms right | False alarms a day |
+  |---|---|---|---|
+  | gradient boosting | 84.4% | 79.3% | 286 |
+  | gradient boosting + a year | 85.2% | 76.7% | 326 |
+  | TCN | 69.0% | 70.7% | 409 |
+  | TCN + a year | 76.3% | 70.2% | 441 |
+
+- The extra year helps the network (7 points more events warned; best F1 0.730 against
+  0.692) but it stays well behind gradient boosting (0.818). Gradient boosting does slightly
+  worse with the extra year (F1 0.807): more false alarms, likely from older, different
+  workloads and the gaps in job information.
+- Gradient boosting as now reproduces the cross-validation result at the same threshold
+  (0.35: 83.0% warned, 80.6% right, 265 false alarms a day).
+- Proposed for the final model (#103): gradient boosting, trained on October 2021 to
+  10 January 2022, current inputs.
+- Running notes: the first two runs ran out of memory when the network's sensor scaling
+  read the whole year at once; it now reads in blocks, with identical results on #102's
+  periods.
+- Next: the final test run (#103).
 
 ## 2026-12-13 (neural network sequence model, experiment 9 of #95)
 - A temporal convolutional network (four causal layers, 32 channels, dilations 1-8) reads
