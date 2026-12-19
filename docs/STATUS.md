@@ -30,6 +30,29 @@ the commit and seed it was produced with.
 | Final test on the unseen test period (11 January to 31 March 2022) | `reports/final_test.md` (+ `.json`, `.png`) | #103 |
 | Experiments to improve the models | added to the evaluation table as each is run | #95 |
 
+## 2026-12-19 (rule layer, #10)
+- New package `cassandra.rules`. The models never change the workload: they feed the rule
+  layer, which decides within operator limits and records why.
+- Limits (`rules/limits.py`, #47): warning threshold and how long a warning must last
+  (default 2 minutes, which removes flicker), job-start risk threshold, hold length and
+  maximum, holds per hour across the machine, share of the machine held at once, cool-down
+  after an action, when the rack counts as the problem, and protected QoS levels that are
+  never held. Unsafe values are refused with a reason.
+- Eligibility (`rules/checks.py`, #48): a node is held only if it is not already held, was
+  not acted on recently, the job that would wait is not protected, and the hourly budget and
+  share of the machine held have room.
+- Hotspot (#49): if several nodes in a rack are warning, or the rest of the rack is already
+  hot, holding one node would push work onto its neighbours, so cooling is requested for
+  the rack instead (once per rack, then a cool-down).
+- Decisions (`rules/engine.py`, #50): triggers are a warning that has lasted, or a risky job
+  start. Actions are hold node, request cooling, or flag when an action is not allowed.
+  Today's 75 C alert stays in place separately.
+- Log (`rules/log.py`, #51): every decision is kept with its trigger, each check's result
+  and reason, and the limits in force, as JSON lines ready for the tamper-evident log (M3).
+- Tests for each rule (#52): 19 tests.
+- Thresholds are defaults for now; the replay (#11) tunes them on the tuning days.
+- Next: replay the rules (#11) and measure holds and added job delay.
+
 ## 2026-12-19 (final test, #103)
 - Models refitted on 1 October 2021 to 10 January 2022 with every setting fixed in advance,
   then scored once on 11 January to 31 March 2022 (80 days, 15,110 threshold events).
