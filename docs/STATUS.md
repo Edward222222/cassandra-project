@@ -28,7 +28,33 @@ the commit and seed it was produced with.
 | A year of extra training data (October 2020 to March 2021) for both models | `reports/more_months.md` (+ `.json`, `.png`) | #120 |
 | Job inputs: risk at each job start, and the minute-by-minute warning | `reports/job_start.md`, `reports/job_inputs.md` (+ `.json`, `.png`) | #122 |
 | Final test on the unseen test period (11 January to 31 March 2022) | `reports/final_test.md` (+ `.json`, `.png`) | #103 |
+| Rule layer replayed: settings tuned on the tuning days, then the test period | `reports/replay.md` (+ `.json`, `.png`) | #11 |
 | Experiments to improve the models | added to the evaluation table as each is run | #95 |
+
+## 2026-12-19 (replay, #11)
+- New package `cassandra.replay`. The rule layer runs minute by minute over a period, fed
+  by the warning classifier and the job-start classifier, both trained only on data before
+  that period. Every real job start from the job tables is checked against the holds.
+- Replay (#53): steps the rule engine each minute and records every decision and every job
+  start that landed on a held node.
+- Job delay (#54): jobs that would have waited, how long, and how much of the machine was
+  held. An upper bound: a real scheduler could start a held job on another free node.
+- Summary (#55): actions per day, and threshold events where the node was held or a hold or
+  cooling request came in the 15 minutes before.
+- Tuning days: 12 settings (warning lasts 1, 2 or 3 minutes; job-start risk 0.2 to 0.5).
+  Rule: most events acted on with at most 2% of job starts waiting. Chosen: 1 minute, 0.2.
+  Every setting stayed under 1% waiting, so how long a warning must last decided it.
+- Test period, run once (80 days, 15,114 events): 205 holds, 24 cooling requests and 134
+  flags a day. 45.8% of events acted on beforehand (88.2% warned). 51.3% of held nodes
+  reached 75 C during the hold. 1.0% of 832,421 job starts would have waited, median 20
+  minutes; 0.3% of node time held.
+- Most flags (9,208) were nodes acted on in the last 10 minutes; 1,504 hit the 30 holds an
+  hour limit. These limits are the main reason acted-on is well below warned.
+- Test decisions saved to `<processed>/replay/test_decisions.jsonl` for the dashboard.
+- Decision reasons now say how many minutes a hold or cool-down has left.
+- What history cannot show: whether a hold or cooling request would have stopped the
+  crossing, since the real machine never took these actions.
+- Next: dashboard (#12).
 
 ## 2026-12-19 (rule layer, #10)
 - New package `cassandra.rules`. The models never change the workload: they feed the rule
