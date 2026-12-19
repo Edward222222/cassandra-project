@@ -10,6 +10,7 @@ from dataclasses import dataclass, field
 
 import numpy as np
 
+from cassandra.data import racks
 from cassandra.rules.limits import Limits
 
 
@@ -73,3 +74,22 @@ def eligible(node, minute, qos, state, limits, n_nodes) -> dict[str, tuple[bool,
         "share of machine held": within_held_share(minute, state, limits, n_nodes),
     }
 
+
+# --- hotspot (#49): would holding this node just push heat next door? -----------------
+
+def rack_is_the_problem(node: int, temps: np.ndarray, warning_nodes: set[int],
+                        limits: Limits) -> tuple[bool, str]:
+    """True when the rack, not one node, is hot: several nodes in it are warning, or the
+    rest of the rack is already hot. Holding one node there would move work onto its
+    neighbours, so cooling is requested instead."""
+    rack = int(racks.rack_of(node))
+    members = range(rack * racks.NODES_PER_RACK, (rack + 1) * racks.NODES_PER_RACK)
+    n_warning = sum(1 for n in members if n in warning_nodes)
+    others = [temps[n] for n in members if n != node and np.isfinite(temps[n])]
+    rest = float(np.mean(others)) if others else float("nan")
+    if n_warning >= limits.rack_alarm_nodes:
+        return True, f"{n_warning} nodes in rack {rack} are warning"
+    if np.isfinite(rest) and rest >= limits.rack_hot_c:
+        return True, f"rest of rack {rack} averages {rest:.1f} C"
+    return False, (f"rack {rack}: {n_warning} warning, rest averages "
+                   f"{rest:.1f} C" if np.isfinite(rest) else f"rack {rack}: no other readings")
