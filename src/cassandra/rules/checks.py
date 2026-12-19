@@ -35,13 +35,13 @@ class State:
 def not_already_held(node: int, minute: int, state: State) -> tuple[bool, str]:
     end = state.held_until.get(node, -1)
     return (end <= minute,
-            "not held" if end <= minute else f"already held until minute {end}")
+            "not held" if end <= minute else f"already held for another {end - minute} min")
 
 
 def not_cooling_down(node: int, minute: int, state: State) -> tuple[bool, str]:
     end = state.node_cooldown.get(node, -1)
-    return (end <= minute,
-            "no recent action" if end <= minute else f"acted on recently (until minute {end})")
+    return (end <= minute, "no recent action" if end <= minute
+            else f"acted on recently (cool-down for another {end - minute} min)")
 
 
 def job_not_protected(qos: float | None, limits: Limits) -> tuple[bool, str]:

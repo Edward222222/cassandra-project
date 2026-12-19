@@ -1,0 +1,726 @@
+{
+  "commit": "441c75b",
+  "max_waited_share": 0.02,
+  "tune": [
+    {
+      "limits": {
+        "warn_threshold": 0.35,
+        "persist_min": 1,
+        "job_start_threshold": 0.2,
+        "hold_min": 20,
+        "max_hold_min": 30,
+        "max_holds_per_hour": 30,
+        "max_held_share": 0.05,
+        "cooldown_min": 10,
+        "rack_alarm_nodes": 3,
+        "rack_hot_c": 70.0,
+        "protected_qos": []
+      },
+      "days": 9.979166666666666,
+      "actions": {
+        "hold node": 1348,
+        "request cooling": 191,
+        "flag": 675
+      },
+      "actions_per_day": {
+        "hold node": 135.08141962421712,
+        "request cooling": 19.139874739039666,
+        "flag": 67.64091858037578
+      },
+      "triggers": {
+        "warning": 1848,
+        "job start": 364,
+        "warning and job start": 2
+      },
+      "events": 1363,
+      "events_with_action": 553,
+      "events_with_action_share": 0.4057226705796038,
+      "events_flagged_only": 97,
+      "events_warned": 1212,
+      "events_warned_share": 0.8892149669845928,
+      "holds_where_node_reached_75": 619,
+      "holds_where_node_reached_75_share": 0.45919881305637983,
+      "delay": {
+        "job_starts": 63231,
+        "jobs_waited": 483,
+        "jobs_waited_share": 0.007638658253072069,
+        "wait_mean_min": 17.747412008281575,
+        "wait_median_min": 20.0,
+        "wait_total_hours": 142.86666666666667,
+        "node_hours_held": 448.8666666666667,
+        "node_hours_held_share": 0.0019124309431497026
+      }
+    },
+    {
+      "limits": {
+        "warn_threshold": 0.35,
+        "persist_min": 1,
+        "job_start_threshold": 0.3,
+        "hold_min": 20,
+        "max_hold_min": 30,
+        "max_holds_per_hour": 30,
+        "max_held_share": 0.05,
+        "cooldown_min": 10,
+        "rack_alarm_nodes": 3,
+        "rack_hot_c": 70.0,
+        "protected_qos": []
+      },
+      "days": 9.979166666666666,
+      "actions": {
+        "hold node": 1305,
+        "request cooling": 190,
+        "flag": 671
+      },
+      "actions_per_day": {
+        "hold node": 130.77244258872653,
+        "request cooling": 19.039665970772443,
+        "flag": 67.24008350730689
+      },
+      "triggers": {
+        "warning": 1855,
+        "job start": 309,
+        "warning and job start": 2
+      },
+      "events": 1363,
+      "events_with_action": 552,
+      "events_with_action_share": 0.40498899486427,
+      "events_flagged_only": 96,
+      "events_warned": 1212,
+      "events_warned_share": 0.8892149669845928,
+      "holds_where_node_reached_75": 618,
+      "holds_where_node_reached_75_share": 0.4735632183908046,
+      "delay": {
+        "job_starts": 63231,
+        "jobs_waited": 412,
+        "jobs_waited_share": 0.006515791304897914,
+        "wait_mean_min": 17.614077669902912,
+        "wait_median_min": 20.0,
+        "wait_total_hours": 120.95,
+        "node_hours_held": 434.53333333333336,
+        "node_hours_held_share": 0.001851362674506128
+      }
+    },
+    {
+      "limits": {
+        "warn_threshold": 0.35,
+        "persist_min": 1,
+        "job_start_threshold": 0.4,
+        "hold_min": 20,
+        "max_hold_min": 30,
+        "max_holds_per_hour": 30,
+        "max_held_share": 0.05,
+        "cooldown_min": 10,
+        "rack_alarm_nodes": 3,
+        "rack_hot_c": 70.0,
+        "protected_qos": []
+      },
+      "days": 9.979166666666666,
+      "actions": {
+        "hold node": 1278,
+        "request cooling": 191,
+        "flag": 672
+      },
+      "actions_per_day": {
+        "hold node": 128.06680584551148,
+        "request cooling": 19.139874739039666,
+        "flag": 67.34029227557411
+      },
+      "triggers": {
+        "warning": 1876,
+        "job start": 264,
+        "warning and job start": 1
+      },
+      "events": 1363,
+      "events_with_action": 550,
+      "events_with_action_share": 0.40352164343360236,
+      "events_flagged_only": 96,
+      "events_warned": 1212,
+      "events_warned_share": 0.8892149669845928,
+      "holds_where_node_reached_75": 613,
+      "holds_where_node_reached_75_share": 0.47965571205007823,
+      "delay": {
+        "job_starts": 63231,
+        "jobs_waited": 367,
+        "jobs_waited_share": 0.005804115070139647,
+        "wait_mean_min": 17.367847411444142,
+        "wait_median_min": 20.0,
+        "wait_total_hours": 106.23333333333333,
+        "node_hours_held": 425.53333333333336,
+        "node_hours_held_share": 0.0018130174825671396
+      }
+    },
+    {
+      "limits": {
+        "warn_threshold": 0.35,
+        "persist_min": 1,
+        "job_start_threshold": 0.5,
+        "hold_min": 20,
+        "max_hold_min": 30,
+        "max_holds_per_hour": 30,
+        "max_held_share": 0.05,
+        "cooldown_min": 10,
+        "rack_alarm_nodes": 3,
+        "rack_hot_c": 70.0,
+        "protected_qos": []
+      },
+      "days": 9.979166666666666,
+      "actions": {
+        "hold node": 1247,
+        "request cooling": 193,
+        "flag": 672
+      },
+      "actions_per_day": {
+        "hold node": 124.96033402922757,
+        "request cooling": 19.340292275574114,
+        "flag": 67.34029227557411
+      },
+      "triggers": {
+        "warning": 1908,
+        "job start": 203,
+        "warning and job start": 1
+      },
+      "events": 1363,
+      "events_with_action": 549,
+      "events_with_action_share": 0.4027879677182685,
+      "events_flagged_only": 96,
+      "events_warned": 1212,
+      "events_warned_share": 0.8892149669845928,
+      "holds_where_node_reached_75": 610,
+      "holds_where_node_reached_75_share": 0.48917401764234164,
+      "delay": {
+        "job_starts": 63231,
+        "jobs_waited": 298,
+        "jobs_waited_share": 0.004712878176843637,
+        "wait_mean_min": 16.84228187919463,
+        "wait_median_min": 20.0,
+        "wait_total_hours": 83.65,
+        "node_hours_held": 415.2,
+        "node_hours_held_share": 0.0017689915214520045
+      }
+    },
+    {
+      "limits": {
+        "warn_threshold": 0.35,
+        "persist_min": 2,
+        "job_start_threshold": 0.2,
+        "hold_min": 20,
+        "max_hold_min": 30,
+        "max_holds_per_hour": 30,
+        "max_held_share": 0.05,
+        "cooldown_min": 10,
+        "rack_alarm_nodes": 3,
+        "rack_hot_c": 70.0,
+        "protected_qos": []
+      },
+      "days": 9.979166666666666,
+      "actions": {
+        "hold node": 1122,
+        "request cooling": 154,
+        "flag": 334
+      },
+      "actions_per_day": {
+        "hold node": 112.43423799582465,
+        "request cooling": 15.432150313152402,
+        "flag": 33.46972860125261
+      },
+      "triggers": {
+        "warning": 1239,
+        "job start": 368,
+        "warning and job start": 3
+      },
+      "events": 1363,
+      "events_with_action": 499,
+      "events_with_action_share": 0.3661041819515774,
+      "events_flagged_only": 74,
+      "events_warned": 1212,
+      "events_warned_share": 0.8892149669845928,
+      "holds_where_node_reached_75": 561,
+      "holds_where_node_reached_75_share": 0.5,
+      "delay": {
+        "job_starts": 63231,
+        "jobs_waited": 463,
+        "jobs_waited_share": 0.007322357704290617,
+        "wait_mean_min": 18.101511879049674,
+        "wait_median_min": 20.0,
+        "wait_total_hours": 139.68333333333334,
+        "node_hours_held": 373.8,
+        "node_hours_held_share": 0.0015926036385326572
+      }
+    },
+    {
+      "limits": {
+        "warn_threshold": 0.35,
+        "persist_min": 2,
+        "job_start_threshold": 0.3,
+        "hold_min": 20,
+        "max_hold_min": 30,
+        "max_holds_per_hour": 30,
+        "max_held_share": 0.05,
+        "cooldown_min": 10,
+        "rack_alarm_nodes": 3,
+        "rack_hot_c": 70.0,
+        "protected_qos": []
+      },
+      "days": 9.979166666666666,
+      "actions": {
+        "hold node": 1075,
+        "request cooling": 153,
+        "flag": 332
+      },
+      "actions_per_day": {
+        "hold node": 107.72442588726514,
+        "request cooling": 15.33194154488518,
+        "flag": 33.26931106471817
+      },
+      "triggers": {
+        "warning": 1246,
+        "job start": 311,
+        "warning and job start": 3
+      },
+      "events": 1363,
+      "events_with_action": 498,
+      "events_with_action_share": 0.36537050623624356,
+      "events_flagged_only": 74,
+      "events_warned": 1212,
+      "events_warned_share": 0.8892149669845928,
+      "holds_where_node_reached_75": 560,
+      "holds_where_node_reached_75_share": 0.5209302325581395,
+      "delay": {
+        "job_starts": 63231,
+        "jobs_waited": 391,
+        "jobs_waited_share": 0.006183675728677389,
+        "wait_mean_min": 18.020460358056265,
+        "wait_median_min": 20.0,
+        "wait_total_hours": 117.43333333333334,
+        "node_hours_held": 358.1333333333333,
+        "node_hours_held_share": 0.0015258546007129365
+      }
+    },
+    {
+      "limits": {
+        "warn_threshold": 0.35,
+        "persist_min": 2,
+        "job_start_threshold": 0.4,
+        "hold_min": 20,
+        "max_hold_min": 30,
+        "max_holds_per_hour": 30,
+        "max_held_share": 0.05,
+        "cooldown_min": 10,
+        "rack_alarm_nodes": 3,
+        "rack_hot_c": 70.0,
+        "protected_qos": []
+      },
+      "days": 9.979166666666666,
+      "actions": {
+        "hold node": 1044,
+        "request cooling": 155,
+        "flag": 331
+      },
+      "actions_per_day": {
+        "hold node": 104.61795407098121,
+        "request cooling": 15.532359081419624,
+        "flag": 33.169102296450944
+      },
+      "triggers": {
+        "warning": 1263,
+        "job start": 264,
+        "warning and job start": 3
+      },
+      "events": 1363,
+      "events_with_action": 492,
+      "events_with_action_share": 0.36096845194424065,
+      "events_flagged_only": 73,
+      "events_warned": 1212,
+      "events_warned_share": 0.8892149669845928,
+      "holds_where_node_reached_75": 556,
+      "holds_where_node_reached_75_share": 0.5325670498084292,
+      "delay": {
+        "job_starts": 63231,
+        "jobs_waited": 344,
+        "jobs_waited_share": 0.005440369439040977,
+        "wait_mean_min": 17.799418604651162,
+        "wait_median_min": 20.0,
+        "wait_total_hours": 102.05,
+        "node_hours_held": 347.8,
+        "node_hours_held_share": 0.0014818286395978015
+      }
+    },
+    {
+      "limits": {
+        "warn_threshold": 0.35,
+        "persist_min": 2,
+        "job_start_threshold": 0.5,
+        "hold_min": 20,
+        "max_hold_min": 30,
+        "max_holds_per_hour": 30,
+        "max_held_share": 0.05,
+        "cooldown_min": 10,
+        "rack_alarm_nodes": 3,
+        "rack_hot_c": 70.0,
+        "protected_qos": []
+      },
+      "days": 9.979166666666666,
+      "actions": {
+        "hold node": 1004,
+        "request cooling": 157,
+        "flag": 330
+      },
+      "actions_per_day": {
+        "hold node": 100.60960334029228,
+        "request cooling": 15.732776617954071,
+        "flag": 33.068893528183715
+      },
+      "triggers": {
+        "warning": 1285,
+        "job start": 203,
+        "warning and job start": 3
+      },
+      "events": 1363,
+      "events_with_action": 488,
+      "events_with_action_share": 0.35803374908290536,
+      "events_flagged_only": 73,
+      "events_warned": 1212,
+      "events_warned_share": 0.8892149669845928,
+      "holds_where_node_reached_75": 553,
+      "holds_where_node_reached_75_share": 0.5507968127490039,
+      "delay": {
+        "job_starts": 63231,
+        "jobs_waited": 275,
+        "jobs_waited_share": 0.004349132545744967,
+        "wait_mean_min": 17.33818181818182,
+        "wait_median_min": 20.0,
+        "wait_total_hours": 79.46666666666667,
+        "node_hours_held": 334.46666666666664,
+        "node_hours_held_share": 0.0014250209478363371
+      }
+    },
+    {
+      "limits": {
+        "warn_threshold": 0.35,
+        "persist_min": 3,
+        "job_start_threshold": 0.2,
+        "hold_min": 20,
+        "max_hold_min": 30,
+        "max_holds_per_hour": 30,
+        "max_held_share": 0.05,
+        "cooldown_min": 10,
+        "rack_alarm_nodes": 3,
+        "rack_hot_c": 70.0,
+        "protected_qos": []
+      },
+      "days": 9.979166666666666,
+      "actions": {
+        "hold node": 1042,
+        "request cooling": 134,
+        "flag": 204
+      },
+      "actions_per_day": {
+        "hold node": 104.41753653444677,
+        "request cooling": 13.427974947807934,
+        "flag": 20.44258872651357
+      },
+      "triggers": {
+        "warning": 1009,
+        "job start": 371
+      },
+      "events": 1363,
+      "events_with_action": 447,
+      "events_with_action_share": 0.32795304475421866,
+      "events_flagged_only": 53,
+      "events_warned": 1212,
+      "events_warned_share": 0.8892149669845928,
+      "holds_where_node_reached_75": 537,
+      "holds_where_node_reached_75_share": 0.5153550863723608,
+      "delay": {
+        "job_starts": 63231,
+        "jobs_waited": 452,
+        "jobs_waited_share": 0.007148392402460818,
+        "wait_mean_min": 18.391592920353983,
+        "wait_median_min": 20.0,
+        "wait_total_hours": 138.55,
+        "node_hours_held": 347.3333333333333,
+        "node_hours_held_share": 0.0014798403703861502
+      }
+    },
+    {
+      "limits": {
+        "warn_threshold": 0.35,
+        "persist_min": 3,
+        "job_start_threshold": 0.3,
+        "hold_min": 20,
+        "max_hold_min": 30,
+        "max_holds_per_hour": 30,
+        "max_held_share": 0.05,
+        "cooldown_min": 10,
+        "rack_alarm_nodes": 3,
+        "rack_hot_c": 70.0,
+        "protected_qos": []
+      },
+      "days": 9.979166666666666,
+      "actions": {
+        "hold node": 994,
+        "request cooling": 133,
+        "flag": 203
+      },
+      "actions_per_day": {
+        "hold node": 99.60751565762004,
+        "request cooling": 13.32776617954071,
+        "flag": 20.342379958246347
+      },
+      "triggers": {
+        "warning": 1015,
+        "job start": 315
+      },
+      "events": 1363,
+      "events_with_action": 446,
+      "events_with_action_share": 0.3272193690388848,
+      "events_flagged_only": 53,
+      "events_warned": 1212,
+      "events_warned_share": 0.8892149669845928,
+      "holds_where_node_reached_75": 536,
+      "holds_where_node_reached_75_share": 0.5392354124748491,
+      "delay": {
+        "job_starts": 63231,
+        "jobs_waited": 380,
+        "jobs_waited_share": 0.006009710426847591,
+        "wait_mean_min": 18.36315789473684,
+        "wait_median_min": 20.0,
+        "wait_total_hours": 116.3,
+        "node_hours_held": 331.3333333333333,
+        "node_hours_held_share": 0.0014116711402723929
+      }
+    },
+    {
+      "limits": {
+        "warn_threshold": 0.35,
+        "persist_min": 3,
+        "job_start_threshold": 0.4,
+        "hold_min": 20,
+        "max_hold_min": 30,
+        "max_holds_per_hour": 30,
+        "max_held_share": 0.05,
+        "cooldown_min": 10,
+        "rack_alarm_nodes": 3,
+        "rack_hot_c": 70.0,
+        "protected_qos": []
+      },
+      "days": 9.979166666666666,
+      "actions": {
+        "hold node": 962,
+        "request cooling": 136,
+        "flag": 202
+      },
+      "actions_per_day": {
+        "hold node": 96.4008350730689,
+        "request cooling": 13.628392484342381,
+        "flag": 20.242171189979125
+      },
+      "triggers": {
+        "warning": 1033,
+        "job start": 267
+      },
+      "events": 1363,
+      "events_with_action": 433,
+      "events_with_action_share": 0.3176815847395451,
+      "events_flagged_only": 53,
+      "events_warned": 1212,
+      "events_warned_share": 0.8892149669845928,
+      "holds_where_node_reached_75": 531,
+      "holds_where_node_reached_75_share": 0.5519750519750519,
+      "delay": {
+        "job_starts": 63231,
+        "jobs_waited": 332,
+        "jobs_waited_share": 0.005250589109772105,
+        "wait_mean_min": 18.18975903614458,
+        "wait_median_min": 20.0,
+        "wait_total_hours": 100.65,
+        "node_hours_held": 320.6666666666667,
+        "node_hours_held_share": 0.0013662249868632212
+      }
+    },
+    {
+      "limits": {
+        "warn_threshold": 0.35,
+        "persist_min": 3,
+        "job_start_threshold": 0.5,
+        "hold_min": 20,
+        "max_hold_min": 30,
+        "max_holds_per_hour": 30,
+        "max_held_share": 0.05,
+        "cooldown_min": 10,
+        "rack_alarm_nodes": 3,
+        "rack_hot_c": 70.0,
+        "protected_qos": []
+      },
+      "days": 9.979166666666666,
+      "actions": {
+        "hold node": 919,
+        "request cooling": 138,
+        "flag": 201
+      },
+      "actions_per_day": {
+        "hold node": 92.09185803757829,
+        "request cooling": 13.828810020876828,
+        "flag": 20.141962421711902
+      },
+      "triggers": {
+        "warning": 1052,
+        "job start": 206
+      },
+      "events": 1363,
+      "events_with_action": 425,
+      "events_with_action_share": 0.3118121790168745,
+      "events_flagged_only": 53,
+      "events_warned": 1212,
+      "events_warned_share": 0.8892149669845928,
+      "holds_where_node_reached_75": 528,
+      "holds_where_node_reached_75_share": 0.5745375408052231,
+      "delay": {
+        "job_starts": 63231,
+        "jobs_waited": 263,
+        "jobs_waited_share": 0.004159352216476096,
+        "wait_mean_min": 17.809885931558934,
+        "wait_median_min": 20.0,
+        "wait_total_hours": 78.06666666666666,
+        "node_hours_held": 306.3333333333333,
+        "node_hours_held_share": 0.001305156718219647
+      }
+    }
+  ],
+  "chosen": {
+    "warn_threshold": 0.35,
+    "persist_min": 1,
+    "job_start_threshold": 0.2,
+    "hold_min": 20,
+    "max_hold_min": 30,
+    "max_holds_per_hour": 30,
+    "max_held_share": 0.05,
+    "cooldown_min": 10,
+    "rack_alarm_nodes": 3,
+    "rack_hot_c": 70.0,
+    "protected_qos": []
+  },
+  "test": {
+    "limits": {
+      "warn_threshold": 0.35,
+      "persist_min": 1,
+      "job_start_threshold": 0.2,
+      "hold_min": 20,
+      "max_hold_min": 30,
+      "max_holds_per_hour": 30,
+      "max_held_share": 0.05,
+      "cooldown_min": 10,
+      "rack_alarm_nodes": 3,
+      "rack_hot_c": 70.0,
+      "protected_qos": []
+    },
+    "days": 79.97916666666667,
+    "actions": {
+      "hold node": 16416,
+      "request cooling": 1947,
+      "flag": 10712
+    },
+    "actions_per_day": {
+      "hold node": 205.25345141964053,
+      "request cooling": 24.343839541547275,
+      "flag": 133.93487887470695
+    },
+    "triggers": {
+      "warning": 21695,
+      "job start": 7058,
+      "warning and job start": 322
+    },
+    "events": 15114,
+    "events_with_action": 6929,
+    "events_with_action_share": 0.45844912002117244,
+    "events_flagged_only": 1699,
+    "events_warned": 13336,
+    "events_warned_share": 0.882360725155485,
+    "holds_where_node_reached_75": 8416,
+    "holds_where_node_reached_75_share": 0.5126705653021443,
+    "delay": {
+      "job_starts": 832421,
+      "jobs_waited": 8222,
+      "jobs_waited_share": 0.00987721357342018,
+      "wait_mean_min": 15.604719046460716,
+      "wait_median_min": 20.0,
+      "wait_total_hours": 2138.366666666667,
+      "node_hours_held": 5471.5,
+      "node_hours_held_share": 0.0029086549962522128
+    }
+  },
+  "examples": {
+    "hold node (warning)": {
+      "time": "2022-01-11 00:30:00+00:00",
+      "action": "hold node",
+      "node": 76,
+      "rack": 3,
+      "trigger": "warning",
+      "reason": "warning probability 0.98 for 1 minutes; node held for 20 minutes"
+    },
+    "flag (warning)": {
+      "time": "2022-01-11 00:58:00+00:00",
+      "action": "flag",
+      "node": 165,
+      "rack": 8,
+      "trigger": "warning",
+      "reason": "warning probability 0.56 for 1 minutes; not held: acted on recently (cool-down for another 4 min)"
+    },
+    "hold node (job start)": {
+      "time": "2022-01-11 04:40:00+00:00",
+      "action": "hold node",
+      "node": 869,
+      "rack": 43,
+      "trigger": "job start",
+      "reason": "job-start risk 0.39; node held for 20 minutes"
+    },
+    "flag (job start)": {
+      "time": "2022-01-11 10:18:00+00:00",
+      "action": "flag",
+      "node": 165,
+      "rack": 8,
+      "trigger": "job start",
+      "reason": "job-start risk 0.95; not held: acted on recently (cool-down for another 9 min)"
+    },
+    "request cooling (warning)": {
+      "time": "2022-01-12 00:02:00+00:00",
+      "action": "request cooling",
+      "node": null,
+      "rack": 19,
+      "trigger": "warning",
+      "reason": "warning probability 0.44 for 1 minutes on node 381; 3 nodes in rack 19 are warning"
+    },
+    "flag (warning and job start)": {
+      "time": "2022-01-12 15:57:00+00:00",
+      "action": "flag",
+      "node": 449,
+      "rack": 22,
+      "trigger": "warning and job start",
+      "reason": "warning probability 0.64 for 1 minutes; job-start risk 0.34; not held: acted on recently (cool-down for another 7 min)"
+    },
+    "request cooling (job start)": {
+      "time": "2022-01-14 15:28:00+00:00",
+      "action": "request cooling",
+      "node": null,
+      "rack": 10,
+      "trigger": "job start",
+      "reason": "job-start risk 0.29 on node 217; 3 nodes in rack 10 are warning"
+    },
+    "hold node (warning and job start)": {
+      "time": "2022-01-29 16:58:00+00:00",
+      "action": "hold node",
+      "node": 777,
+      "rack": 38,
+      "trigger": "warning and job start",
+      "reason": "warning probability 0.41 for 1 minutes; job-start risk 0.44; node held for 20 minutes"
+    },
+    "request cooling (warning and job start)": {
+      "time": "2022-02-15 23:18:00+00:00",
+      "action": "request cooling",
+      "node": null,
+      "rack": 37,
+      "trigger": "warning and job start",
+      "reason": "warning probability 0.36 for 1 minutes; job-start risk 0.67 on node 754; 3 nodes in rack 37 are warning"
+    }
+  }
+}
