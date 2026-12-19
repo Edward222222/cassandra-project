@@ -1,0 +1,375 @@
+{
+  "commit": "ce58bde",
+  "seed": 42,
+  "train_samples": 500000,
+  "period": "test (11 January to 31 March 2022)",
+  "predictions_commit": "24b6eb9",
+  "minutes": {
+    "settings": {
+      "ridge_h5": "alpha=10",
+      "gbm_h5": "lr=0.05,leaves=63",
+      "ridge_h10": "alpha=10",
+      "gbm_h10": "lr=0.05,leaves=63",
+      "ridge_h15": "alpha=1",
+      "gbm_h15": "lr=0.05,leaves=63",
+      "warn_h5": "lr=0.05,leaves=63,p>=0.04",
+      "warn_h10": "lr=0.05,leaves=63,p>=0.15",
+      "warn_h15": "lr=0.05,leaves=63,p>=0.35"
+    },
+    "horizons": {
+      "5": {
+        "accuracy": {
+          "persistence": {
+            "error_c": 1.0355136956403876,
+            "error_hot_c": 1.0488760575298548,
+            "hot_share": 0.02850661735420842,
+            "samples": 112685520
+          },
+          "trend": {
+            "error_c": 1.8276148842662883,
+            "error_hot_c": 2.0076297172853463,
+            "hot_share": 0.02850661735420842,
+            "samples": 112685520
+          },
+          "ridge": {
+            "error_c": 1.1159194244267938,
+            "error_hot_c": 1.1854849689327847,
+            "hot_share": 0.02850661735420842,
+            "samples": 112685520
+          },
+          "gbm": {
+            "error_c": 0.9806490534040456,
+            "error_hot_c": 1.2791151134222054,
+            "hot_share": 0.02850661735420842,
+            "samples": 112685520
+          }
+        },
+        "warnings": {
+          "alert at 75 C (today)": {
+            "events": 15110,
+            "warned": 0,
+            "warned_share": 0.0,
+            "warned_early_share": 0.0,
+            "median_lead_min": NaN,
+            "alarms": 0,
+            "correct_alarms": 0,
+            "precision": NaN,
+            "false_alarms_per_day": 0.0
+          },
+          "alert at 70 C": {
+            "events": 15110,
+            "warned": 14051,
+            "warned_share": 0.9299139642620781,
+            "warned_early_share": 0.6240900066181337,
+            "median_lead_min": 5.0,
+            "alarms": 237032,
+            "correct_alarms": 88122,
+            "precision": 0.37177258766748794,
+            "false_alarms_per_day": 1861.8598593383692
+          },
+          "alert at 72 C": {
+            "events": 15110,
+            "warned": 12797,
+            "warned_share": 0.8469225678358703,
+            "warned_early_share": 0.4527465254798147,
+            "median_lead_min": 5.0,
+            "alarms": 211153,
+            "correct_alarms": 91757,
+            "precision": 0.4345521967483294,
+            "false_alarms_per_day": 1492.8387600937742
+          },
+          "trend forecast": {
+            "events": 15110,
+            "warned": 11602,
+            "warned_share": 0.7678358702845798,
+            "warned_early_share": 0.26538716082064856,
+            "median_lead_min": 4.0,
+            "alarms": 260893,
+            "correct_alarms": 34642,
+            "precision": 0.13278240504727992,
+            "false_alarms_per_day": 2828.8741859859338
+          },
+          "ridge forecast": {
+            "events": 15110,
+            "warned": 20,
+            "warned_share": 0.0013236267372600927,
+            "warned_early_share": 0.00013236267372600927,
+            "median_lead_min": 2.0,
+            "alarms": 25258,
+            "correct_alarms": 18561,
+            "precision": 0.7348562831578114,
+            "false_alarms_per_day": 83.73430580880436
+          },
+          "gbm forecast": {
+            "events": 15110,
+            "warned": 912,
+            "warned_share": 0.060357379219060224,
+            "warned_early_share": 0.014890800794176042,
+            "median_lead_min": 3.0,
+            "alarms": 41733,
+            "correct_alarms": 36142,
+            "precision": 0.8660292813840366,
+            "false_alarms_per_day": 69.90570461057567
+          },
+          "warning classifier (p >= 0.04)": {
+            "events": 15110,
+            "warned": 14181,
+            "warned_share": 0.9385175380542687,
+            "warned_early_share": 0.7239576439444076,
+            "median_lead_min": 5.0,
+            "alarms": 164068,
+            "correct_alarms": 82466,
+            "precision": 0.5026330545871224,
+            "false_alarms_per_day": 1020.2907007033081
+          }
+        }
+      },
+      "10": {
+        "accuracy": {
+          "persistence": {
+            "error_c": 1.2585607630841407,
+            "error_hot_c": 1.3420638028471858,
+            "hot_share": 0.028507826996799164,
+            "samples": 112669268
+          },
+          "trend": {
+            "error_c": 3.0031748444921083,
+            "error_hot_c": 3.6062254321795786,
+            "hot_share": 0.028507826996799164,
+            "samples": 112669268
+          },
+          "ridge": {
+            "error_c": 1.3057172915386217,
+            "error_hot_c": 1.5045021006434238,
+            "hot_share": 0.028507826996799164,
+            "samples": 112669268
+          },
+          "gbm": {
+            "error_c": 1.198005878490095,
+            "error_hot_c": 1.5267142799793523,
+            "hot_share": 0.028507826996799164,
+            "samples": 112669268
+          }
+        },
+        "warnings": {
+          "alert at 75 C (today)": {
+            "events": 15109,
+            "warned": 0,
+            "warned_share": 0.0,
+            "warned_early_share": 0.0,
+            "median_lead_min": NaN,
+            "alarms": 0,
+            "correct_alarms": 0,
+            "precision": NaN,
+            "false_alarms_per_day": 0.0
+          },
+          "alert at 70 C": {
+            "events": 15109,
+            "warned": 14308,
+            "warned_share": 0.9469852405850817,
+            "warned_early_share": 0.7933681911443511,
+            "median_lead_min": 10.0,
+            "alarms": 237029,
+            "correct_alarms": 113499,
+            "precision": 0.4788401419235621,
+            "false_alarms_per_day": 1544.5272206303723
+          },
+          "alert at 72 C": {
+            "events": 15109,
+            "warned": 13562,
+            "warned_share": 0.897610695611887,
+            "warned_early_share": 0.6931630154212721,
+            "median_lead_min": 9.0,
+            "alarms": 211151,
+            "correct_alarms": 116617,
+            "precision": 0.5522919616767148,
+            "false_alarms_per_day": 1181.9828080229227
+          },
+          "trend forecast": {
+            "events": 15109,
+            "warned": 14436,
+            "warned_share": 0.9554570123767291,
+            "warned_early_share": 0.6622542855251836,
+            "median_lead_min": 7.0,
+            "alarms": 530074,
+            "correct_alarms": 56046,
+            "precision": 0.10573240717333807,
+            "false_alarms_per_day": 5926.89346183902
+          },
+          "ridge forecast": {
+            "events": 15109,
+            "warned": 184,
+            "warned_share": 0.012178171950493083,
+            "warned_early_share": 0.012178171950493083,
+            "median_lead_min": 10.0,
+            "alarms": 15353,
+            "correct_alarms": 15090,
+            "precision": 0.9828697974337263,
+            "false_alarms_per_day": 3.2883563427976035
+          },
+          "gbm forecast": {
+            "events": 15109,
+            "warned": 1248,
+            "warned_share": 0.08259977496856179,
+            "warned_early_share": 0.05083063074988418,
+            "median_lead_min": 9.0,
+            "alarms": 48146,
+            "correct_alarms": 47382,
+            "precision": 0.9841315997175258,
+            "false_alarms_per_day": 9.552487626986194
+          },
+          "warning classifier (p >= 0.15)": {
+            "events": 15109,
+            "warned": 13976,
+            "warned_share": 0.9250115825004964,
+            "warned_early_share": 0.7756304189555894,
+            "median_lead_min": 10.0,
+            "alarms": 152064,
+            "correct_alarms": 108543,
+            "precision": 0.7137981376262627,
+            "false_alarms_per_day": 544.1542068246939
+          }
+        }
+      },
+      "15": {
+        "accuracy": {
+          "persistence": {
+            "error_c": 1.3904764141825505,
+            "error_hot_c": 1.5235656430717766,
+            "hot_share": 0.028508952053652642,
+            "samples": 112653983
+          },
+          "trend": {
+            "error_c": 4.121917892993133,
+            "error_hot_c": 5.067176769639542,
+            "hot_share": 0.028508952053652642,
+            "samples": 112653983
+          },
+          "ridge": {
+            "error_c": 1.4585979705440542,
+            "error_hot_c": 1.767651806773644,
+            "hot_share": 0.028508952053652642,
+            "samples": 112653983
+          },
+          "gbm": {
+            "error_c": 1.3662922923860408,
+            "error_hot_c": 1.6915072859326175,
+            "hot_share": 0.028508952053652642,
+            "samples": 112653983
+          }
+        },
+        "warnings": {
+          "alert at 75 C (today)": {
+            "events": 15109,
+            "warned": 0,
+            "warned_share": 0.0,
+            "warned_early_share": 0.0,
+            "median_lead_min": NaN,
+            "alarms": 0,
+            "correct_alarms": 0,
+            "precision": NaN,
+            "false_alarms_per_day": 0.0
+          },
+          "alert at 70 C": {
+            "events": 15109,
+            "warned": 14349,
+            "warned_share": 0.9496988549870938,
+            "warned_early_share": 0.8293070355417301,
+            "median_lead_min": 14.0,
+            "alarms": 237024,
+            "correct_alarms": 119396,
+            "precision": 0.5037295801269069,
+            "false_alarms_per_day": 1470.7330033862984
+          },
+          "alert at 72 C": {
+            "events": 15109,
+            "warned": 13744,
+            "warned_share": 0.9096564961281356,
+            "warned_early_share": 0.76444503276193,
+            "median_lead_min": 13.0,
+            "alarms": 211147,
+            "correct_alarms": 122705,
+            "precision": 0.5811354175053399,
+            "false_alarms_per_day": 1105.8129721281582
+          },
+          "trend forecast": {
+            "events": 15109,
+            "warned": 14897,
+            "warned_share": 0.9859686279700841,
+            "warned_early_share": 0.7970084055860746,
+            "median_lead_min": 11.0,
+            "alarms": 827386,
+            "correct_alarms": 68805,
+            "precision": 0.08315949266726776,
+            "false_alarms_per_day": 9484.732482417296
+          },
+          "ridge forecast": {
+            "events": 15109,
+            "warned": 276,
+            "warned_share": 0.018267257925739626,
+            "warned_early_share": 0.018267257925739626,
+            "median_lead_min": 11.0,
+            "alarms": 12043,
+            "correct_alarms": 11943,
+            "precision": 0.9916964211575189,
+            "false_alarms_per_day": 1.250325605626465
+          },
+          "gbm forecast": {
+            "events": 15109,
+            "warned": 1448,
+            "warned_share": 0.09583691839301078,
+            "warned_early_share": 0.057978688199086637,
+            "median_lead_min": 9.0,
+            "alarms": 39521,
+            "correct_alarms": 39243,
+            "precision": 0.9929657650363098,
+            "false_alarms_per_day": 3.475905183641573
+          },
+          "warning classifier (p >= 0.35)": {
+            "events": 15109,
+            "warned": 13312,
+            "warned_share": 0.8810642663313257,
+            "warned_early_share": 0.7422728175259778,
+            "median_lead_min": 14.0,
+            "alarms": 145946,
+            "correct_alarms": 116087,
+            "precision": 0.7954106313293958,
+            "false_alarms_per_day": 373.3347225840062
+          }
+        }
+      }
+    },
+    "days": 79.97916666666667
+  },
+  "job_starts": {
+    "training_starts": 300000,
+    "inputs_never_seen": [],
+    "scores": {
+      "temperature now": {
+        "starts": 831349,
+        "hot_share": 0.013410733638941047,
+        "roc_auc": 0.5926781438644624,
+        "average_precision": 0.050924565293725646,
+        "precision_at_50": 0.01756116507248566,
+        "precision_at_80": 0.01600374439224275
+      },
+      "classifier": {
+        "starts": 831349,
+        "hot_share": 0.013410733638941047,
+        "roc_auc": 0.7981129573829904,
+        "average_precision": 0.3332332889761006,
+        "precision_at_50": 0.18302091198581794,
+        "precision_at_80": 0.023802662055568007
+      },
+      "classifier + job inputs": {
+        "starts": 831349,
+        "hot_share": 0.013410733638941047,
+        "roc_auc": 0.8525147390048069,
+        "average_precision": 0.39579079529031597,
+        "precision_at_50": 0.45584627964022895,
+        "precision_at_80": 0.033899722189496405
+      }
+    }
+  },
+  "run_seconds": 270
+}
