@@ -246,7 +246,7 @@ def chart(r: dict, path) -> None:
     warned = [w[n]["warned_share"] * 100 for n in names]
     right = [w[n]["precision"] * 100 if w[n]["alarms"] else 0 for n in names]
     y = np.arange(len(names))
-    fig, ax = plt.subplots(figsize=(7, 4.2))
+    fig, ax = plt.subplots(figsize=(7, 4.6))
     ax.barh(y - 0.2, warned, 0.4, color="#2a6f97", label="threshold events warned in time")
     ax.barh(y + 0.2, right, 0.4, color="#e07a1f", label="alarms that were right")
     ax.set_yticks(y, names, fontsize=8)
@@ -255,7 +255,8 @@ def chart(r: dict, path) -> None:
     ax.set_xlabel("%")
     ax.set_title("Test period, 15 minutes ahead at 75 C")
     ax.grid(axis="x", alpha=0.3)
-    ax.legend(frameon=False, fontsize=8, loc="lower right")
+    ax.legend(frameon=False, fontsize=8, loc="upper center", bbox_to_anchor=(0.5, -0.14),
+              ncol=2)
     fig.tight_layout()
     fig.savefig(path, dpi=150)
     plt.close(fig)
