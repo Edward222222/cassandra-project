@@ -111,26 +111,31 @@ def score_minutes(store, builder, p, cache) -> dict:
     known = np.isfinite(temp)
     res = {"settings": {f"{f}_h{h}": m[0] for (f, h), m in models.items()}, "horizons": {},
            "days": (stop - start) / 1440}
-    for h in config.HORIZONS_MIN:
+    for h in config.HORIZONS_MIN:  # one model at a time, freed as it goes, to fit in memory
         future = np.full_like(temp, np.nan)
         future[:, :-h] = temp[:, h:]
         mask = known & np.isfinite(future)
         now, change = temp[mask], (future - temp)[mask]
-        changes = {"persistence": np.zeros_like(temp),
-                   **{n: preds[n, h].astype(np.float32) for n in ("trend", *FAMILIES)}}
-        acc = {n: accuracy(c[mask], change, now) for n, c in changes.items()}
-        warn = {"alert at 75 C (today)": baselines.threshold_alert(temp, config.THRESHOLD_C)}
-        for level in EARLY_LEVELS_C:
-            warn[f"alert at {level} C"] = baselines.threshold_alert(temp, level)
+        del future
+        acc = {"persistence": accuracy(np.zeros_like(change), change, now)}
+        warns = {}
+        for level in (config.THRESHOLD_C, *EARLY_LEVELS_C):
+            name = ("alert at 75 C (today)" if level == config.THRESHOLD_C
+                    else f"alert at {level} C")
+            warns[name] = warning_scores(baselines.threshold_alert(temp, level), temp, h)
         for n in ("trend", *FAMILIES):
-            warn[f"{n} forecast"] = known & (np.nan_to_num(temp + changes[n], nan=-np.inf)
-                                             >= config.THRESHOLD_C)
+            c = preds[n, h].astype(np.float32)
+            acc[n] = accuracy(c[mask], change, now)
+            c += temp
+            warns[f"{n} forecast"] = warning_scores(
+                known & (np.nan_to_num(c, nan=-np.inf) >= config.THRESHOLD_C), temp, h)
+            del c
         t = models["warn", h][2]
-        warn[f"warning classifier (p >= {t:.2f})"] = known & (
-            np.nan_to_num(preds["warn", h].astype(np.float32)) >= t)
-        res["horizons"][str(h)] = {"accuracy": acc,
-                                   "warnings": {n: warning_scores(w, temp, h)
-                                                for n, w in warn.items()}}
+        prob = preds["warn", h].astype(np.float32)
+        warns[f"warning classifier (p >= {t:.2f})"] = warning_scores(
+            known & (np.nan_to_num(prob) >= t), temp, h)
+        del prob
+        res["horizons"][str(h)] = {"accuracy": acc, "warnings": warns}
         print(f"scored {h} min", flush=True)
     return res
 
@@ -165,8 +170,13 @@ def run() -> dict:
     p = periods(store)
     res = {"commit": git_commit(), "seed": SEED, "train_samples": N_TRAIN,
            "period": "test (11 January to 31 March 2022)"}
-    cache = config.processed_dir() / f"final_test_{res['commit']}"
+    # Predictions are kept with the commit that made them; scoring changes reuse them.
+    cache = config.processed_dir() / "final_test"
     cache.mkdir(parents=True, exist_ok=True)
+    stamp = cache / "made_at_commit.txt"
+    if not stamp.exists():
+        stamp.write_text(res["commit"])
+    res["predictions_commit"] = stamp.read_text().strip()
     res["minutes"] = score_minutes(store, FeatureBuilder(store, load_job_age(store)), p, cache)
     res["job_starts"] = score_job_starts(store, p)
     res["run_seconds"] = round(time.time() - t0)
@@ -180,7 +190,8 @@ def markdown(r: dict) -> str:
         "",
         f"Scored once, on {m['days']:.0f} days never used before. Models refitted on "
         f"{r['train_samples']:,} node-minutes from 1 October 2021 to 10 January 2022 with "
-        f"settings fixed in advance. Seed {r['seed']}, code at commit {r['commit']}.",
+        f"settings fixed in advance. Seed {r['seed']}; predictions made at commit "
+        f"{r['predictions_commit']}, scored at commit {r['commit']}.",
         "",
         f"* Error = mean absolute error of the predicted temperature (C). Hot = actual "
         f"temperature h minutes ahead at least {HOT_C:.0f} C.",
