@@ -27,7 +27,41 @@ the commit and seed it was produced with.
 | Neural network (TCN) on raw readings against gradient boosting | `reports/sequence_model.md` (+ `.json`, `.png`) | #102 |
 | A year of extra training data (October 2020 to March 2021) for both models | `reports/more_months.md` (+ `.json`, `.png`) | #120 |
 | Job inputs: risk at each job start, and the minute-by-minute warning | `reports/job_start.md`, `reports/job_inputs.md` (+ `.json`, `.png`) | #122 |
+| Final test on the unseen test period (11 January to 31 March 2022) | `reports/final_test.md` (+ `.json`, `.png`) | #103 |
 | Experiments to improve the models | added to the evaluation table as each is run | #95 |
+
+## 2026-12-19 (final test, #103)
+- Models refitted on 1 October 2021 to 10 January 2022 with every setting fixed in advance,
+  then scored once on 11 January to 31 March 2022 (80 days, 15,110 threshold events).
+  Alarm threshold 0.35 at 15 minutes (cross-validation, #112); 0.04 and 0.15 at 5 and 10
+  minutes (tuning days, #107).
+- Warnings 15 minutes ahead:
+
+  | Warning from | Events warned | Alarms right | False alarms a day |
+  |---|---|---|---|
+  | alert at 75 C (today) | 0% | - | 0 |
+  | alert at 70 C | 95.0% | 50.4% | 1,471 |
+  | alert at 72 C | 91.0% | 58.1% | 1,106 |
+  | warning classifier | 88.1% | 79.5% | 373 |
+
+  The classifier warns 88% of crossings, 74% at least 5 minutes ahead (median lead 14
+  minutes), with a quarter of the 70 C alert's false alarms (about 0.4 per node per day).
+- At 5 and 10 minutes: 93.9% and 92.5% of events warned, 50.3% and 71.4% of alarms right.
+- Forecast error beats persistence at every horizon (15 min: 1.366 against 1.390 C;
+  5 min: 0.981 against 1.036 C), meeting N1, but not when the node is hot (15 min: 1.692
+  against 1.524 C). Forecasts are not used to raise warnings: they warn under 10% of
+  events.
+- At each job start (831,349 starts, 1.3% went hot): average precision 0.396 with job inputs,
+  0.333 without, 0.051 for the temperature now. Flagging enough starts to catch half the hot
+  ones, 45.6% of flags are right with job inputs, 18.3% without.
+- The results are in line with cross-validation: the test period does not undo any of the
+  earlier findings.
+- Running notes: about 2 hours of scoring on this machine. The workspace restarted twice
+  during the run; predictions are kept on disk block by block, so the run resumed rather than
+  restarted. Scoring then ran out of memory once and now scores one model at a time (the
+  predictions themselves were unchanged; made at 24b6eb9, scored at ce58bde).
+- M1 (forecasting proof of concept) is complete once this is merged.
+- Next: M2, the rule layer (#10) and the dashboard.
 
 ## 2026-12-18 (job inputs, experiment 11 of #95)
 - Until now the model knew only whether a job was running on a node and for how long. The job
