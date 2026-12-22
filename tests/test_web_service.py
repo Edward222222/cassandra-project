@@ -1,0 +1,155 @@
+"""The dashboard's clock and minute service (#127) on a small made-up timeline."""
+from datetime import UTC, datetime, timedelta
+
+import numpy as np
+import pandas as pd
+import pytest
+from fastapi.testclient import TestClient
+
+from cassandra import config
+from cassandra.rules.limits import Limits
+from cassandra.web.app import create_app
+from cassandra.web.clock import Clock, years_back
+from cassandra.web.db import Database
+from cassandra.web.service import MinuteService
+from cassandra.web.sources import SHOWN, Sources
+
+N, T = config.N_NODES, 600
+START = pd.Timestamp("2022-01-11", tz="UTC")
+
+
+class FakeStore:
+    """Same reading methods as GridStore, over T minutes from START."""
+
+    def __init__(self, grids):
+        self.grids, self.start, self.n_minutes = grids, START, T
+
+    def minute(self, ts):
+        return int((pd.Timestamp(ts) - self.start) // pd.Timedelta(minutes=1))
+
+    def timestamp(self, minute):
+        return self.start + pd.Timedelta(minutes=int(minute))
+
+    def window(self, metric, a, b):
+        return self.grids[metric][:, a:b]
+
+    def values(self, metric, nodes, minutes):
+        out = np.full(np.shape(minutes), np.nan, np.float32)
+        ok = (minutes >= 0) & (minutes < T)
+        out[ok] = self.grids[metric][nodes[ok], minutes[ok]]
+        return out
+
+
+class FixedNow:
+    def __init__(self, t):
+        self.t = t
+
+    def __call__(self):
+        return self.t
+
+
+def make(clock_minute, temp_future=None, starts=None):
+    grids = {m: np.full((N, T), 50.0, np.float32) for m in SHOWN}
+    if temp_future is not None:      # a reading after the clock that must never be shown
+        grids[config.TARGET][:, clock_minute + 1:] = temp_future
+    warn = {h: np.zeros((N, T), np.float16) for h in (5, 10, 15)}
+    change = {h: np.full((N, T), 2.0, np.float16) for h in (5, 10, 15)}
+    warn[15][7, 100:] = 0.9          # node 7 warns from minute 100
+    if starts is None:
+        starts = pd.DataFrame({"node": [], "minute": [], "risk": [], "qos": []})
+    src = Sources(FakeStore(grids), 0, warn, change, starts, model="test model")
+    now = FixedNow(datetime(2027, 1, 1, tzinfo=UTC))
+    clock = Clock(override=(START + pd.Timedelta(minutes=clock_minute)).isoformat(), now=now)
+    return MinuteService(src, clock, Database()), now
+
+
+def test_years_back_keeps_date_and_time():
+    t = datetime(2027, 2, 25, 3, 19, tzinfo=UTC)
+    assert years_back(t) == datetime(2022, 2, 25, 3, 19, tzinfo=UTC)
+    assert years_back(datetime(2028, 2, 29, tzinfo=UTC)) == datetime(2023, 2, 28, tzinfo=UTC)
+
+
+def test_clock_is_real_time_minus_five_years_without_override(monkeypatch):
+    monkeypatch.delenv("CASSANDRA_CLOCK", raising=False)
+    now = FixedNow(datetime(2027, 2, 25, 3, 19, tzinfo=UTC))
+    assert Clock(now=now).data_time() == datetime(2022, 2, 25, 3, 19, tzinfo=UTC)
+
+
+def test_override_starts_there_and_runs_in_real_time():
+    now = FixedNow(datetime(2026, 12, 22, tzinfo=UTC))
+    clock = Clock(override="2022-02-25T03:19", now=now)
+    now.t += timedelta(minutes=7)
+    assert clock.data_time() == datetime(2022, 2, 25, 3, 26, tzinfo=UTC)
+
+
+def test_status_states():
+    svc, now = make(300)
+    s = svc.status()
+    assert s["state"] == "live" and s["predictions"] and s["minute"] == 300
+    now.t += timedelta(minutes=T)
+    assert svc.status()["state"] == "end_of_data"
+    early, _ = make(0)
+    early.clock = Clock(override="2022-01-10T23:00", now=FixedNow(datetime(2027, 1, 1, tzinfo=UTC)))
+    assert early.status()["state"] == "before_data"
+
+
+def test_nothing_after_the_clock_is_shown():
+    svc, _ = make(300, temp_future=99.0)
+    n = svc.node(3)
+    assert n["times"][-1] == (START + pd.Timedelta(minutes=300)).isoformat()
+    assert 99.0 not in n["readings"][config.TARGET]
+    assert len(n["times"]) == 180 and n["minute"] == 300
+    assert 99.0 not in svc.fleet()["gpu0_core_temp"]
+    assert all(d["minute"] <= 300 for d in svc.decisions()["decisions"])
+
+
+def test_forecast_adds_the_change_to_the_temperature_now():
+    svc, _ = make(300)
+    n = svc.node(3)
+    assert n["forecast"][15] == 52.0
+    assert n["forecast_as_issued"][15][-1] == 52.0
+
+
+def test_rules_run_live_and_hold_the_warning_node_once():
+    svc, now = make(110)
+    svc.engine.set_limits(Limits(persist_min=2, hold_min=20))
+    f = svc.fleet()
+    assert [h["node"] for h in f["held"]] == [7]
+    holds = svc.decisions(action="hold node")["decisions"]
+    assert len(holds) == 1 and holds[0]["node"] == 7 and holds[0]["minute"] == 101
+    now.t += timedelta(minutes=5)
+    svc.fleet()
+    assert len(svc.decisions(action="hold node")["decisions"]) == 1
+
+
+def test_restart_resumes_the_saved_state_without_logging_twice():
+    svc, now = make(110)
+    svc.engine.set_limits(Limits(persist_min=2, hold_min=20))
+    svc.fleet()
+    before = svc.decisions()["counts"]
+    again = MinuteService(svc.src, svc.clock, svc.db)
+    assert again.stepped == 110 and again.engine.state.held_until == {7: 121}
+    again.fleet()
+    assert again.decisions()["counts"] == before
+
+
+def test_first_start_steps_from_the_beginning_like_the_replay():
+    svc, _ = make(400)
+    svc.engine.set_limits(Limits(persist_min=2, hold_min=20))
+    svc.advance()
+    holds = svc.decisions(action="hold node")["decisions"]
+    assert [d["minute"] for d in holds] == [101]
+
+
+def test_api_status_and_unknown_node():
+    svc, _ = make(300)
+    client = TestClient(create_app(svc))
+    assert client.get("/api/status").json()["state"] == "live"
+    assert client.get("/api/node/980").status_code == 404
+    assert client.get("/api/node/5").json()["node"] == 5
+
+
+@pytest.mark.parametrize("minute", [0, 599])
+def test_edges_of_the_timeline(minute):
+    svc, _ = make(minute)
+    assert svc.node(0)["minute"] == minute

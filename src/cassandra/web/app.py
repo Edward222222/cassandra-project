@@ -1,0 +1,62 @@
+"""The dashboard's web API (#127). Pages are added in later issues."""
+from __future__ import annotations
+
+import json
+from contextlib import asynccontextmanager
+
+from fastapi import FastAPI, HTTPException, Query
+
+from cassandra import config
+from cassandra.rules.limits import Limits
+from cassandra.web.clock import Clock
+from cassandra.web.db import Database
+from cassandra.web.service import MinuteService
+from cassandra.web.sources import Sources
+
+TUNED = config.REPO_ROOT / "reports" / "replay.json"
+
+
+def default_service() -> MinuteService:
+    """The live service on the real data. Limits start at the values chosen on the tuning
+    days (reports/replay.json) until an operator changes them."""
+    db = Database(config.processed_dir() / "web" / "cassandra.db")
+    if db.limits() is None:
+        db.save_limits(Limits.from_dict(json.loads(TUNED.read_text())["chosen"]))
+    return MinuteService(Sources.load(), Clock(), db)
+
+
+def create_app(service: MinuteService | None = None) -> FastAPI:
+    holder = {"service": service}
+
+    def svc() -> MinuteService:
+        if holder["service"] is None:
+            holder["service"] = default_service()
+        return holder["service"]
+
+    @asynccontextmanager
+    async def lifespan(_app):
+        svc().advance()          # catch the rule engine up before the first request
+        yield
+
+    app = FastAPI(title="Cassandra", docs_url=None, redoc_url=None, lifespan=lifespan)
+
+    @app.get("/api/status")
+    def status():
+        return svc().status()
+
+    @app.get("/api/fleet")
+    def fleet():
+        return svc().fleet()
+
+    @app.get("/api/node/{node}")
+    def node(node: int, minutes: int = Query(180, ge=10, le=1440)):
+        if not 0 <= node < config.N_NODES:
+            raise HTTPException(404, f"no node {node}")
+        return svc().node(node, minutes)
+
+    @app.get("/api/decisions")
+    def decisions(limit: int = Query(100, ge=1, le=1000), action: str | None = None,
+                  node: int | None = None, rack: int | None = None):
+        return svc().decisions(limit, action, node, rack)
+
+    return app
