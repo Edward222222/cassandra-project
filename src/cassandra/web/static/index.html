@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Cassandra · Marconi100</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 28 28'%3E%3Ccircle cx='14' cy='14' r='12' fill='none' stroke='%232ee6d6' stroke-width='3'/%3E%3Cpath d='M6 17 L11 12 L15 15 L22 8' fill='none' stroke='%23ffa733' stroke-width='3'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="/static/app.css">
+</head>
+<body>
+<header class="top">
+  <div class="brand">
+    <svg width="28" height="28" viewBox="0 0 28 28" aria-hidden="true"><circle cx="14" cy="14" r="12" fill="none" stroke="currentColor" stroke-width="2.5" class="ring"/><path d="M6 17 L11 12 L15 15 L22 8" fill="none" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" class="spark"/></svg>
+    <div><div class="name">Cassandra</div><div class="sub">Marconi100 · CINECA</div></div>
+  </div>
+  <nav class="tabs" aria-label="Tabs">
+    <a href="#live" data-tab="live">Live</a>
+    <a href="#fleet" data-tab="fleet">Fleet</a>
+    <a href="#history" data-tab="history">History</a>
+    <a href="#audit" data-tab="audit">Audit log</a>
+    <a href="#controls" data-tab="controls">Controls</a>
+    <a href="#facility" data-tab="facility">Facility</a>
+    <a href="#hall" data-tab="hall">Data hall 3D</a>
+    <a href="#model" data-tab="model">Model</a>
+  </nav>
+  <div class="status">
+    <span id="live-badge" class="badge live"><span class="dot"></span><span id="live-text">LIVE</span></span>
+    <div class="clock"><div id="clock-time">–</div><div class="small" id="clock-sub">Connecting…</div></div>
+    <span class="chip hot" title="Nodes at or above 75 °C, the threshold alert (fallback)"><span class="dot red"></span>≥75 °C: <b id="hot-count">–</b></span>
+    <span class="chip" id="mode-chip" title="How much Cassandra may do on its own (set in Controls)">–</span>
+    <button class="icon" id="search-open" aria-label="Search (Ctrl+K)" title="Search (Ctrl+K)"><svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7" fill="none" stroke="currentColor" stroke-width="2"/><path d="M16.5 16.5 21 21" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></button>
+    <button class="icon" id="inbox-open" aria-label="Alerts" title="Alerts"><svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 16V11a6 6 0 0 1 12 0v5l2 2H4z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><path d="M10 20a2 2 0 0 0 4 0" fill="none" stroke="currentColor" stroke-width="2"/></svg><span class="count" id="inbox-count" hidden>0</span></button>
+    <button class="user" id="user-open" aria-haspopup="true">operator ▾</button>
+  </div>
+</header>
+<div id="banner" class="banner" role="alert" hidden></div>
+
+<main>
+  <section id="tab-live" class="tab" data-title="Live"></section>
+  <section id="tab-fleet" class="tab" data-title="Fleet"></section>
+  <section id="tab-history" class="tab" data-title="History"></section>
+  <section id="tab-audit" class="tab" data-title="Audit log"></section>
+  <section id="tab-controls" class="tab" data-title="Controls"></section>
+  <section id="tab-facility" class="tab" data-title="Facility"></section>
+  <section id="tab-hall" class="tab" data-title="Data hall 3D"></section>
+  <section id="tab-model" class="tab" data-title="Model"></section>
+</main>
+
+<div id="screen" class="screen" hidden><div class="card"><h1 id="screen-title"></h1><p id="screen-text"></p></div></div>
+
+<aside id="inbox" class="drawer" aria-label="Alerts" hidden>
+  <div class="drawer-head"><h2>Alerts</h2><button class="icon" id="inbox-close" aria-label="Close">✕</button></div>
+  <div role="group" class="seg" aria-label="Show">
+    <button data-filter="open" aria-pressed="true">Open</button>
+    <button data-filter="all" aria-pressed="false">All</button>
+  </div>
+  <ul id="alert-list" class="alerts"></ul>
+</aside>
+
+<div id="search" class="modal" hidden>
+  <form class="card" id="search-form">
+    <label for="search-input">Go to a node or rack</label>
+    <input id="search-input" autocomplete="off" placeholder="e.g. 312, node 312, rack 15">
+    <p class="small" id="search-hint">Enter to open · Esc to close</p>
+  </form>
+</div>
+
+<div id="user-menu" class="popover" hidden>
+  <p class="small">Signed in as <b>operator</b></p>
+  <label>Time zone <select id="set-tz"><option value="UTC">UTC</option><option value="Europe/Rome">Bologna (CET)</option></select></label>
+  <label>Units <select id="set-units"><option value="C">°C</option><option value="F">°F</option></select></label>
+  <label class="row"><input type="checkbox" id="set-cb"> Colour-blind palette</label>
+</div>
+
+<script src="/static/app.js"></script>
+</body>
+</html>

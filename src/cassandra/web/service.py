@@ -74,9 +74,14 @@ class MinuteService:
             fallback = "Monitoring feed down: threshold alert only"
         elif state == "live" and not predictions:
             fallback = "Predictions unavailable: threshold alert only"
+        hot = 0
+        if state == "live":
+            temp = self.src.store.window(config.TARGET, m, m + 1)[:, 0]
+            hot = int(np.sum(np.nan_to_num(temp) >= config.THRESHOLD_C))
         return {"time": self.when(m), "minute": m, "state": state,
                 "feed": "down" if feed else "ok", "predictions": predictions,
-                "fallback": fallback,
+                "fallback": fallback, "hot_nodes": hot,
+                "mode": self.db.setting("mode") or "automatic",
                 "model": self.src.model if predictions else None,
                 "limits": self.engine.limits.to_dict()}
 
@@ -200,6 +205,60 @@ class MinuteService:
         until = self.engine.state.held_until.get(node, -1)
         out["held_until"] = self.when(until) if until > m else None
         return out
+
+    def alerts(self) -> dict:
+        """Nodes warning now, one alert per warning episode, with what operators did. A node
+        still below 75 C is a warning; one already at it is hot (the threshold alert)."""
+        m = self.advance()
+        out = {"minute": m, "time": self.when(m), "alerts": []}
+        if not self.src.has_predictions(m):
+            return out
+        streak = self.engine.streak
+        nodes = np.flatnonzero(streak > 0)
+        keys = [(int(n), m - int(streak[n]) + 1) for n in nodes]
+        states = self.db.alert_states(keys)
+        temp = self.src.store.window(config.TARGET, m, m + 1)[:, 0]
+        prob = self.src.warn[15][:, m - self.src.pred_start]
+        for n, start in keys:
+            st = states.get((n, start), {})
+            if st.get("snooze_until") is not None and st["snooze_until"] > m:
+                status = "snoozed"
+            else:
+                status = st.get("status") or "open"
+            # an action just before the warning began (a hold for a risky job start) counts too
+            last = self.db.decisions(m, limit=1, node=n,
+                                     since=start - self.engine.limits.max_hold_min)
+            hot = not np.isnan(temp[n]) and temp[n] >= config.THRESHOLD_C
+            out["alerts"].append({
+                "kind": "hot" if hot else "warning",
+                "node": n, "rack": int(racks.rack_of(n)), "since": self.when(start),
+                "start_minute": start, "minutes": m - start + 1,
+                "temp": None if np.isnan(temp[n]) else round(float(temp[n]), 1),
+                "probability": round(float(prob[n]), 3), "status": status,
+                "assignee": st.get("assignee"),
+                "action": last[0]["action"] if last else None,
+                "action_time": last[0]["time"] if last else None,
+                "reason": last[0]["reason"] if last else None})
+        # open warnings first (still time to act), then hot nodes, most likely first
+        out["alerts"].sort(key=lambda a: (a["status"] != "open", a["kind"] != "warning",
+                                          -a["probability"]))
+        return out
+
+    def update_alert(self, node: int, start: int, by: str, action: str,
+                     assignee: str | None = None, snooze_min: int = 30) -> None:
+        m = self.advance()
+        if start > m:
+            raise ValueError("alert starts after the clock")
+        if action == "acknowledge":
+            self.db.set_alert(node, start, by, status="acknowledged")
+        elif action == "reopen":
+            self.db.set_alert(node, start, by, status="open")
+        elif action == "assign":
+            self.db.set_alert(node, start, by, assignee=assignee or by)
+        elif action == "snooze":
+            self.db.set_alert(node, start, by, snooze_until=m + snooze_min)
+        else:
+            raise ValueError(f"unknown action {action}")
 
     def decisions(self, limit: int = 100, action: str | None = None,
                   node: int | None = None, rack: int | None = None) -> dict:

@@ -1,5 +1,5 @@
-"""SQLite storage for the dashboard (#127): decisions, the operator limits in force and
-the rule engine's saved state.
+"""SQLite storage for the dashboard: decisions, the operator limits in force, the rule
+engine's saved state (#127) and what operators did with each alert (#129).
 
 Users, overrides and the hash-chained audit log are added in later issues (M3).
 """
@@ -28,6 +28,16 @@ create table if not exists decisions (
     limits text
 );
 create index if not exists decisions_minute on decisions(minute);
+create table if not exists alerts (
+    node integer not null,
+    start_minute integer not null,
+    status text not null,
+    assignee text,
+    snooze_until integer,
+    updated_by text,
+    updated_at text,
+    primary key (node, start_minute)
+);
 create table if not exists settings (
     key text primary key,
     value text not null,
@@ -98,6 +108,34 @@ class Database:
         with self.lock:
             rows = self.conn.execute(sql + " group by action", args).fetchall()
         return {a: n for a, n in rows}
+
+    def alert_states(self, keys: list[tuple[int, int]]) -> dict[tuple[int, int], dict]:
+        if not keys:
+            return {}
+        with self.lock:
+            rows = self.conn.execute(
+                "select node, start_minute, status, assignee, snooze_until, updated_by, "
+                "updated_at from alerts").fetchall()
+        wanted = set(keys)
+        return {(r["node"], r["start_minute"]): dict(r) for r in rows
+                if (r["node"], r["start_minute"]) in wanted}
+
+    def set_alert(self, node: int, start: int, by: str, status: str | None = None,
+                  assignee: str | None = None, snooze_until: int | None = None) -> None:
+        now = datetime.now(UTC).isoformat()
+        with self.lock, self.conn:
+            self.conn.execute(
+                "insert into alerts (node, start_minute, status, updated_by, updated_at) "
+                "values (?, ?, 'open', ?, ?) on conflict(node, start_minute) do nothing",
+                (node, start, by, now))
+            where = " where node = ? and start_minute = ?"   # fixed text, values bound
+            for col, val in (("status", status), ("assignee", assignee),
+                             ("snooze_until", snooze_until)):
+                if val is not None:   # col is one of three fixed names, never user input
+                    self.conn.execute(f"update alerts set {col} = ?" + where,  # noqa: S608
+                                      (val, node, start))
+            self.conn.execute("update alerts set updated_by = ?, updated_at = ?"  # noqa: S608
+                              + where, (by, now, node, start))
 
     def setting(self, key: str) -> str | None:
         with self.lock:

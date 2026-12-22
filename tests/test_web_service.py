@@ -202,3 +202,40 @@ def test_no_action_while_the_feed_is_down_or_the_node_is_silent():
     g[7, 105:] = np.nan                      # then node 7 (the one warning) stays silent
     svc.fleet()
     assert svc.decisions()["decisions"] == []
+
+
+def test_alert_inbox_acknowledge_assign_snooze():
+    svc, now = make(110)
+    client = TestClient(create_app(svc))
+    a = client.get("/api/alerts").json()["alerts"]
+    assert [(x["node"], x["start_minute"], x["status"], x["kind"]) for x in a] == [
+        (7, 100, "open", "warning")]
+    assert client.post("/api/alerts/7/100/acknowledge").status_code == 200
+    assert client.get("/api/alerts").json()["alerts"][0]["status"] == "acknowledged"
+    client.post("/api/alerts/7/100/reopen")
+    client.post("/api/alerts/7/100/assign")
+    client.post("/api/alerts/7/100/snooze?minutes=30")
+    x = client.get("/api/alerts").json()["alerts"][0]
+    assert x["status"] == "snoozed" and x["assignee"] == "operator"
+    now.t += timedelta(minutes=31)
+    assert client.get("/api/alerts").json()["alerts"][0]["status"] == "open"
+    assert client.post("/api/alerts/7/100/delete").status_code == 404
+    assert client.post("/api/alerts/7/999/acknowledge").status_code == 400
+
+
+def test_page_and_status_for_the_top_bar():
+    svc, _ = make(300)
+    svc.src.store.grids[config.TARGET][:3, 300] = 80.0
+    client = TestClient(create_app(svc))
+    assert "Cassandra" in client.get("/").text
+    assert client.get("/static/app.js").status_code == 200
+    s = client.get("/api/status").json()
+    assert s["hot_nodes"] == 3 and s["mode"] == "automatic"
+
+
+def test_inbox_shows_a_hold_made_just_before_the_warning():
+    starts = pd.DataFrame({"node": [7], "minute": [99], "risk": [0.9], "qos": [np.nan]})
+    svc, _ = make(110, starts=starts)
+    svc.engine.set_limits(Limits(persist_min=1, hold_min=20, job_start_threshold=0.3))
+    a = svc.alerts()["alerts"][0]
+    assert a["start_minute"] == 100 and a["action"] == "hold node" and "job-start" in a["reason"]

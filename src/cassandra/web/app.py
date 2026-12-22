@@ -1,10 +1,13 @@
-"""The dashboard's web API (#127). Pages are added in later issues."""
+"""The dashboard: its web API (#127) and the page that uses it (#129 onwards)."""
 from __future__ import annotations
 
 import json
 from contextlib import asynccontextmanager
+from pathlib import Path
 
 from fastapi import FastAPI, HTTPException, Query
+from fastapi.responses import FileResponse
+from fastapi.staticfiles import StaticFiles
 
 from cassandra import config
 from cassandra.rules.limits import Limits
@@ -14,6 +17,8 @@ from cassandra.web.service import MinuteService
 from cassandra.web.sources import Sources
 
 TUNED = config.REPO_ROOT / "reports" / "replay.json"
+STATIC = Path(__file__).parent / "static"
+ALERT_ACTIONS = ("acknowledge", "reopen", "assign", "snooze")
 
 
 def default_service() -> MinuteService:
@@ -54,9 +59,30 @@ def create_app(service: MinuteService | None = None) -> FastAPI:
             raise HTTPException(404, f"no node {node}")
         return svc().node(node, minutes)
 
+    @app.get("/")
+    def index():
+        return FileResponse(STATIC / "index.html")
+
+    @app.get("/api/alerts")
+    def alerts():
+        return svc().alerts()
+
+    @app.post("/api/alerts/{node}/{start}/{action}")
+    def update_alert(node: int, start: int, action: str, assignee: str | None = None,
+                     minutes: int = Query(30, ge=5, le=240)):
+        if action not in ALERT_ACTIONS:
+            raise HTTPException(404, f"no action {action}")
+        try:
+            # who did it comes from the signed-in user once login is added (M3)
+            svc().update_alert(node, start, "operator", action, assignee, minutes)
+        except ValueError as e:
+            raise HTTPException(400, str(e)) from e
+        return {"ok": True}
+
     @app.get("/api/decisions")
     def decisions(limit: int = Query(100, ge=1, le=1000), action: str | None = None,
                   node: int | None = None, rack: int | None = None):
         return svc().decisions(limit, action, node, rack)
 
+    app.mount("/static", StaticFiles(directory=STATIC), name="static")
     return app
