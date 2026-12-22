@@ -153,3 +153,52 @@ def test_api_status_and_unknown_node():
 def test_edges_of_the_timeline(minute):
     svc, _ = make(minute)
     assert svc.node(0)["minute"] == minute
+
+
+def test_feed_down_switches_to_the_threshold_alert_only():
+    svc, _ = make(300)
+    svc.src.store.grids[config.TARGET][:900, 300] = np.nan
+    s = svc.status()
+    assert s["feed"] == "down" and not s["predictions"] and "threshold alert only" in s["fallback"]
+    assert svc.fleet()["feed"] == "down"
+
+
+def test_predictions_unavailable_outside_their_period():
+    svc, _ = make(300)
+    svc.src.warn = {h: w[:, :200] for h, w in svc.src.warn.items()}
+    s = svc.status()
+    assert s["fallback"].startswith("Predictions unavailable") and s["model"] is None
+
+
+def test_node_and_sensor_states_in_the_views():
+    svc, _ = make(300)
+    g = svc.src.store.grids
+    for m in ("gpu0_core_temp", "total_power", "fan0_0", "ambient"):
+        g[m][4, 300] = np.nan                      # node 4 silent now
+    g["gpu0_core_temp"][5, 296:301] = np.nan        # node 5: GPU temperature gone 5 min
+    f = svc.fleet()
+    assert f["node_state"][4] == "silent" and f["node_state"][5] == "partial"
+    assert f["node_state_counts"] == {"ok": N - 2, "partial": 1, "silent": 1}
+    n = svc.node(5)
+    assert n["node_state"] == "partial"
+    assert n["sensors"]["gpu0_core_temp"] == {"state": "missing", "minutes_since": 5}
+    assert n["sensors"]["fan0_0"]["state"] == "ok"
+
+
+def test_clock_set_back_forgets_what_came_after():
+    svc, _ = make(110)
+    svc.engine.set_limits(Limits(persist_min=2, hold_min=20))
+    svc.fleet()
+    earlier = Clock(override=START.isoformat(), now=FixedNow(datetime(2027, 1, 1, tzinfo=UTC)))
+    back = MinuteService(svc.src, earlier, svc.db)
+    assert back.fleet()["held"] == [] and back.decisions()["decisions"] == []
+
+
+def test_no_action_while_the_feed_is_down_or_the_node_is_silent():
+    svc, _ = make(110)
+    svc.engine.set_limits(Limits(persist_min=2, hold_min=20))
+    g = svc.src.store.grids[config.TARGET]
+    g[:900, 95:105] = np.nan                 # feed down 95-104
+    g[7, 105:] = np.nan                      # then node 7 (the one warning) stays silent
+    svc.fleet()
+    assert svc.decisions()["decisions"] == []

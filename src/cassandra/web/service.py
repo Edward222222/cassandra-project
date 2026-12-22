@@ -3,10 +3,11 @@
 Every view is built at the clock's minute from readings, predictions and decisions at or
 before it, so the dashboard can never show the future. The rule engine runs live: each call
 first steps it through every minute since the last call, using that minute's warnings,
-temperatures and job starts, and stores each decision. Its state (holds, cool-downs, the
-hourly budget, warning streaks) is saved after every step, so a restart carries on exactly
-where it stopped. On the very first start it steps through the period from its beginning,
-which gives the same decisions as the replay (#11).
+temperatures and job starts, and stores each decision. It takes no action while the
+monitoring feed is down, and a node with no temperature reading cannot warn. Its state
+(holds, cool-downs, the hourly budget, warning streaks) is saved after every step, so a
+restart carries on exactly where it stopped. On the very first start it steps through the
+period from its beginning.
 """
 from __future__ import annotations
 
@@ -21,11 +22,13 @@ from cassandra.data import racks
 from cassandra.rules.engine import JobStart, RuleEngine
 from cassandra.rules.limits import Limits
 from cassandra.rules.log import record
+from cassandra.web import datastate
 from cassandra.web.clock import Clock
 from cassandra.web.db import Database
 from cassandra.web.sources import HORIZONS, SHOWN, Sources
 
 HISTORY_MIN = 180
+SENSOR_DAY_MIN = 1440
 CHUNK_MIN = 1440
 COOLING_SHOWN_MIN = 30
 
@@ -41,6 +44,11 @@ class MinuteService:
         self.src, self.clock, self.db = sources, clock, db
         self.engine = RuleEngine(db.limits() or Limits())
         self.stepped: int | None = self._load_state()   # last minute the engine processed
+        if self.stepped is not None and self.stepped > self.minute():
+            # the clock was set back (development only): forget everything after it
+            self.engine = RuleEngine(self.engine.limits)
+            self.db.delete_after(self.minute())
+            self.stepped = None
 
     # --- time ---------------------------------------------------------------------------
     def minute(self) -> int:
@@ -58,9 +66,18 @@ class MinuteService:
             state = "end_of_data"
         else:
             state = "live"
+        feed = (state == "live"
+                and datastate.feed_down(self.src.store.window(config.TARGET, m, m + 1)[:, 0]))
+        predictions = self.src.has_predictions(m) and not feed
+        fallback = None
+        if state == "live" and feed:
+            fallback = "Monitoring feed down: threshold alert only"
+        elif state == "live" and not predictions:
+            fallback = "Predictions unavailable: threshold alert only"
         return {"time": self.when(m), "minute": m, "state": state,
-                "predictions": self.src.has_predictions(m),
-                "model": self.src.model if self.src.has_predictions(m) else None,
+                "feed": "down" if feed else "ok", "predictions": predictions,
+                "fallback": fallback,
+                "model": self.src.model if predictions else None,
                 "limits": self.engine.limits.to_dict()}
 
     # --- live rule engine ---------------------------------------------------------------
@@ -104,11 +121,15 @@ class MinuteService:
             by_minute = {k: g for k, g in starts.groupby("minute")}
             for k in range(hi - lo + 1):
                 minute = lo + k
+                if datastate.feed_down(temp[:, k]):
+                    continue                 # no fresh data: no action, threshold alert only
+                p = prob[:, k]
+                p[np.isnan(temp[:, k])] = 0  # a node with no temperature now cannot warn
                 g = by_minute.get(minute)
                 js = [] if g is None else [
                     JobStart(int(n), float(r), None if np.isnan(q) else float(q))
                     for n, r, q in zip(g["node"], g["risk"], g["qos"], strict=True)]
-                made = self.engine.step(minute, temp[:, k], prob[:, k], js)
+                made = self.engine.step(minute, temp[:, k], p, js)
                 if made and (logged is None or minute > logged):
                     self.db.add_decisions([record(d, self.engine.limits, self.when(minute))
                                            for d in made])
@@ -120,8 +141,15 @@ class MinuteService:
     def fleet(self) -> dict:
         m = self.advance()
         out = {"time": self.when(m), "minute": m}
-        for metric in ("gpu0_core_temp", "total_power", "fan0_0", "ambient"):
-            out[metric] = clean(self.src.store.window(metric, m, m + 1)[:, 0])
+        now = {metric: self.src.store.window(metric, m, m + 1)[:, 0] for metric in datastate.CORE}
+        for metric, values in now.items():
+            out[metric] = clean(values)
+        down = datastate.feed_down(now[config.TARGET])
+        out["feed"] = "down" if down else "ok"
+        states = datastate.node_states(now)
+        out["node_state"] = states.tolist()
+        out["node_state_counts"] = {s: int((states == s).sum())
+                                    for s in (datastate.OK, datastate.PARTIAL, datastate.SILENT)}
         out["warn15"] = (clean(self.src.warn[15][:, m - self.src.pred_start])
                          if self.src.has_predictions(m) else None)
         held = {n: end for n, end in self.engine.state.held_until.items() if end > m}
@@ -143,6 +171,12 @@ class MinuteService:
                "times": [self.when(t) for t in mins], "readings": {}}
         for metric in SHOWN:
             out["readings"][metric] = clean(self.src.store.values(metric, nodes, mins))
+        day = np.arange(max(0, m - SENSOR_DAY_MIN + 1), m + 1)   # only minutes with data
+        out["sensors"] = {metric: datastate.sensor_state(
+            self.src.store.values(metric, np.full(day.shape, node), day)) for metric in SHOWN}
+        now = {metric: np.array([out["readings"][metric][-1] if out["readings"][metric][-1]
+                                 is not None else np.nan]) for metric in datastate.CORE}
+        out["node_state"] = datastate.node_states(now)[0]
         temp_now = out["readings"][config.TARGET][-1]
         inside = (mins >= self.src.pred_start) & (mins < self.src.pred_stop)
         out["warn"], out["forecast"], out["forecast_as_issued"] = {}, {}, {}

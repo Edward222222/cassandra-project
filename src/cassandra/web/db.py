@@ -56,6 +56,11 @@ class Database:
             sql = f"insert into decisions ({', '.join(COLUMNS)}) values ({marks})"  # noqa: S608
             self.conn.executemany(sql, rows)
 
+    def delete_after(self, minute: int) -> None:
+        with self.lock, self.conn:
+            self.conn.execute("delete from decisions where minute > ?", (minute,))
+            self.conn.execute("delete from settings where key = 'engine'")
+
     def last_minute(self) -> int | None:
         with self.lock:
             row = self.conn.execute("select max(minute) from decisions").fetchone()
