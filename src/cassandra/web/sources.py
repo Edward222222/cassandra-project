@@ -5,7 +5,8 @@
   5, 10 and 15 minutes, and the forecast change in temperature;
 - every job start with its job-start risk and QoS;
 - which job ran on each node each minute, and each job's (pseudonymised) details;
-- GPU clock speed and power for the four GPUs (Ganglia).
+- GPU clock speed and power for the four GPUs (Ganglia);
+- node health from Nagios every 15 minutes: drained nodes and failing checks.
 """
 from __future__ import annotations
 
@@ -35,6 +36,7 @@ class Sources:
     starts: pd.DataFrame               # node, minute, risk, qos of every job start
     job_index: np.ndarray | None = None   # (nodes, minutes) row in jobs, -1 when idle
     jobs: pd.DataFrame | None = None      # one row per job: JOB_COLUMNS
+    nagios: pd.DataFrame | None = None    # minute, node, check, value, drained (not-OK rows)
     model: str = MODEL
 
     @property
@@ -56,4 +58,15 @@ class Sources:
         jf = config.processed_dir() / "job_features"
         job_index = np.load(jf / "job_index.npy", mmap_mode="r")
         jobs = pd.read_parquet(jf / "job_attrs.parquet", columns=JOB_COLUMNS)
-        return cls(store, start, warn, change, starts, job_index, jobs)
+        return cls(store, start, warn, change, starts, job_index, jobs, load_nagios(store))
+
+
+def load_nagios(store) -> pd.DataFrame | None:
+    folder = config.processed_dir() / "nagios"
+    files = sorted(folder.glob("*.parquet")) if folder.exists() else []
+    parts = [pd.read_parquet(f) for f in files]
+    if not parts:
+        return None
+    df = pd.concat(parts, ignore_index=True)
+    df["minute"] = ((df["timestamp"] - store.start) // pd.Timedelta(minutes=1)).astype("int64")
+    return df.drop(columns="timestamp").sort_values("minute", kind="stable").reset_index(drop=True)

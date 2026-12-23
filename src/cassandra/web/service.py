@@ -34,6 +34,9 @@ MAX_CLOCK_MHZ = 1530      # V100 maximum boost clock
 BUSY_GPU_W = 150          # a GPU drawing more than this is doing work
 REDUCED_SHARE = 0.98      # busy and below this share of the maximum clock: reduced
 GPU_RECENT_MIN = 10        # Ganglia readings older than this are not shown
+NAGIOS_EVERY_MIN = 15     # Nagios checks every node every 15 minutes
+SERIES_MIN = 360          # machine-wide charts on Fleet: last 6 hours
+FEED_SHOWN = 12
 ASHRAE_INLET_C = 27       # top of the ASHRAE recommended inlet range (18-27 C)
 SENSOR_DAY_MIN = 1440
 CHUNK_MIN = 1440
@@ -178,6 +181,51 @@ class MinuteService:
                                    action="request cooling")
         out["cooling_racks"] = sorted({d["rack"] for d in recent})
         out["holds_last_hour"] = self.db.counts(m, since=m - 59).get("hold node", 0)
+        out["health"] = self.health(m)
+        out["allocated"] = (None if self.src.job_index is None
+                            else (np.asarray(self.src.job_index[:, m]) >= 0).astype(int).tolist())
+        out["series"] = self._series(m)
+        out["recent_actions"] = self.db.decisions(m, limit=FEED_SHOWN)
+        return out
+
+    def health(self, m: int) -> dict:
+        """Nagios at its latest check at or before m: drained nodes, nodes failing ping
+        (down) and every failing check by node."""
+        out = {"time": None, "drained": [], "down": [], "checks": {}}
+        nag = self.src.nagios
+        if nag is None:
+            return out
+        lo = np.searchsorted(nag["minute"].to_numpy(), m - NAGIOS_EVERY_MIN + 1)
+        hi = np.searchsorted(nag["minute"].to_numpy(), m, side="right")
+        rows = nag.iloc[lo:hi]
+        if rows.empty:
+            return out
+        rows = rows[rows["minute"] == rows["minute"].max()]
+        out["time"] = self.when(int(rows["minute"].iloc[0]))
+        out["drained"] = sorted(int(n) for n in rows.loc[rows["drained"], "node"].unique())
+        bad = rows[rows["value"] != 0]
+        ping = bad.loc[bad["check"] == "alive::ping", "node"]
+        out["down"] = sorted(int(n) for n in ping.unique())
+        out["checks"] = {int(n): sorted(g["check"].astype(str).unique().tolist())
+                         for n, g in bad.groupby("node")}
+        return out
+
+    def _series(self, m: int) -> dict:
+        lo = max(0, m - SERIES_MIN + 1)
+        temp = self.src.store.window(config.TARGET, lo, m + 1)
+        power = self.src.store.window("total_power", lo, m + 1)
+        out = {"times": [self.when(t) for t in range(lo, m + 1, 30)], "start": self.when(lo),
+               "hot": (np.nan_to_num(temp) >= config.THRESHOLD_C).sum(0).tolist(),
+               "power_kw": [round(float(v) / 1000, 1) for v in np.nansum(power, 0)]}
+        p0 = self.src.pred_start
+        a, b = max(lo, p0), min(m + 1, self.src.pred_stop)
+        warn = np.full(m + 1 - lo, np.nan)
+        if a < b:
+            w = np.asarray(self.src.warn[15][:, a - p0:b - p0], dtype=np.float32)
+            warn[a - lo:b - lo] = (w >= self.engine.limits.warn_threshold).sum(0)
+        out["warnings"] = clean(warn)
+        out["allocated"] = (None if self.src.job_index is None else
+                            (np.asarray(self.src.job_index[:, lo:m + 1]) >= 0).sum(0).tolist())
         return out
 
     def node(self, node: int, minutes: int = HISTORY_MIN) -> dict:

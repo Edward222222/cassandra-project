@@ -279,3 +279,22 @@ def test_jobs_on_the_node_never_show_their_end():
     jobs = svc.node(3)["jobs"]
     assert [(j["job"], j["running"]) for j in jobs] == [("aaaa1111bb", True), ("cccc2222dd", False)]
     assert all("end" not in k for j in jobs for k in j)
+
+
+def test_fleet_health_from_nagios_at_its_latest_check_only():
+    svc, _ = make(300)
+    svc.src.nagios = pd.DataFrame({
+        "minute": [285, 285, 285, 300, 300, 315],
+        "node": [1, 2, 2, 1, 3, 4],
+        "check": ["alive::ping", "bmc::events", "ssh::daemon", "alive::ping",
+                  "nvidia::configuration", "alive::ping"],
+        "value": [2, 2, 2, 2, 0, 2], "drained": [False, False, False, False, True, False]})
+    h = svc.fleet()["health"]
+    assert h["down"] == [1] and h["drained"] == [3] and h["checks"] == {1: ["alive::ping"]}
+    assert 4 not in h["down"]                     # its check is after the clock
+
+
+def test_fleet_series_cover_the_last_six_hours():
+    svc, _ = make(400)
+    s = svc.fleet()["series"]
+    assert len(s["hot"]) == 360 and len(s["warnings"]) == 360 and s["warnings"][-1] == 1
