@@ -151,6 +151,10 @@ def create_app(service: MinuteService | None = None) -> FastAPI:
             raise HTTPException(404, "approve or dismiss")
         return guarded(svc().decide_proposal, qid, decision == "approve", "operator")
 
+    @app.get("/api/facility")
+    def facility():
+        return svc().facility()
+
     @app.get("/api/tuning")
     def tuning():
         """What each rule setting did on the tuning days (1-10 Jan), from the replay (#11)."""

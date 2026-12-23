@@ -44,9 +44,22 @@ FEED_SHOWN = 12
 HANDOVER_MIN = 480       # shift handover: the last 8 hours
 PERIODS = {"all": None, "7d": 7 * 1440, "today": None}
 ASHRAE_INLET_C = 27       # top of the ASHRAE recommended inlet range (18-27 C)
+FACILITY_STALE_MIN = 15      # a facility reading older than this is not shown as current
+FACILITY_STEP_MIN = 5        # facility charts: five-minute averages
+AIR_UNIT_IDLE_DELTA_C = 1.0  # air leaving within 1 C of the air coming in: little cooling
+LOOPS = ("Q101", "Q102")
+AIR_UNITS = tuple(f"cdz{k}" for k in range(1, 7))
+ALARM_NAMES = {"alarm": "loop alarm", "alarm_supply_high": "supply water too warm",
+               "alarm_return_high": "return water too warm", "alarm_flow_low": "flow too low"}
+
 SENSOR_DAY_MIN = 1440
 CHUNK_MIN = 1440
 COOLING_SHOWN_MIN = 30
+
+
+def datastate_down(temp: np.ndarray) -> np.ndarray:
+    """Per minute: is the monitoring feed down (so a hot-node count would be meaningless)?"""
+    return np.array([datastate.feed_down(temp[:, k]) for k in range(temp.shape[1])], bool)
 
 
 def clean(values) -> list:
@@ -253,6 +266,113 @@ class MinuteService:
         out["allocated"] = (None if self.src.job_index is None else
                             (np.asarray(self.src.job_index[:, lo:m + 1]) >= 0).sum(0).tolist())
         return out
+
+    # --- facility (#132) -----------------------------------------------------------------
+    def facility(self) -> dict:
+        """The machine room now: power and PUE, the two liquid cooling loops, the six room air
+        units, outdoor weather, loop alarms in the last day, and Cassandra's cooling requests,
+        with six hours of history beside the node-side picture (inlet air, hot nodes)."""
+        m = self.advance()
+        out = {"time": self.when(m), "minute": m, "available": self.src.facility is not None}
+        if self.src.facility is None:
+            return out
+        f = self.src.facility
+        day = f.loc[m - SENSOR_DAY_MIN + 1:m]
+        recent = f.loc[m - FACILITY_STALE_MIN + 1:m]
+
+        def now(col: str, within: int = FACILITY_STALE_MIN) -> float | None:
+            s = (recent if within == FACILITY_STALE_MIN else f.loc[m - within + 1:m])[col].dropna()
+            return None if s.empty else round(float(s.iloc[-1]), 2)
+
+        def age(prefix: str) -> int | None:
+            cols = [c for c in f.columns if c.startswith(prefix)]
+            seen = day[cols].dropna(how="all")
+            return None if seen.empty else int(m - seen.index[-1])
+
+        p = {k.split(".")[1]: now(k) for k in f.columns if k.startswith("power.")}
+        cooling = [p.get(k) for k in ("chiller_kw", "air_units_kw", "pumps_kw")]
+        p["cooling_kw"] = None if None in cooling else round(sum(cooling), 1)
+        pue_day = day["power.pue"].dropna()
+        p["pue_day_median"] = None if pue_day.empty else round(float(pue_day.median()), 3)
+        out["power"] = p
+        out["outdoor"] = {"temp_c": now("outdoor.temp_c", 30),
+                          "humidity_pct": now("outdoor.humidity_pct", 30)}
+        out["loops"] = [{"name": loop, **{k.split(".")[1]: now(k) for k in f.columns
+                                           if k.startswith(loop + ".")}} for loop in LOOPS]
+        units = []
+        for u in AIR_UNITS:
+            d = {k.split(".")[1]: now(k) for k in f.columns if k.startswith(u + ".")}
+            sup, ret = d.get("supply_c"), d.get("return_c")
+            d["delta_c"] = None if sup is None or ret is None else round(ret - sup, 1)
+            d["state"] = ("no reading" if d["delta_c"] is None else
+                          "little cooling" if d["delta_c"] < AIR_UNIT_IDLE_DELTA_C else
+                          "compressor" if (d.get("compressor_pct") or 0) > 0 else
+                          "free cooling" if d.get("free_cooling") else "cooling")
+            units.append({"name": u, **d})
+        out["air_units"] = units
+        out["feeds"] = {name: age(prefix) for name, prefix in (
+            ("power meters", "power."), ("cooling loops", "Q10"), ("air units", "cdz"),
+            ("weather", "outdoor."))}
+        out["alarms"] = self._facility_alarms(day, m)
+        out["cooling_requests"] = [
+            {"rack": d["rack"], "time": d["time"], "reason": d["reason"],
+             "cancelled": d["override"] is not None}
+            for d in self.db.decisions(m, limit=50, since=m - SENSOR_DAY_MIN + 1,
+                                       action="request cooling")]
+        out["series"] = self._facility_series(m)
+        return out
+
+    def _facility_alarms(self, day: pd.DataFrame, m: int) -> list[dict]:
+        """Each loop alarm episode in the last day, newest first; ``end`` None if still on."""
+        out = []
+        for col in [c for c in day.columns if ".alarm" in c]:
+            on = (day[col].fillna(0) > 0).to_numpy()
+            if not on.any():
+                continue
+            idx = day.index.to_numpy()
+            edges = np.flatnonzero(np.diff(np.r_[0, on.astype(int), 0]))
+            for a, b in zip(edges[::2], edges[1::2], strict=True):
+                loop, kind = col.split(".")
+                ongoing = b == len(on) and idx[-1] >= m - 1
+                out.append({"loop": loop, "kind": ALARM_NAMES.get(kind, kind),
+                            "start": self.when(int(idx[a])),
+                            "end": None if ongoing else self.when(int(idx[b - 1]) + 1),
+                            "minutes": int(idx[b - 1] - idx[a] + 1)})
+        return sorted(out, key=lambda e: e["start"], reverse=True)
+
+    def _facility_series(self, m: int) -> dict:
+        lo = max(0, m - SERIES_MIN + 1)
+        f = self.src.facility.reindex(range(lo, m + 1))
+        step = FACILITY_STEP_MIN
+        g = f.groupby((f.index - lo) // step)
+        mean = g.mean()
+        mean["outdoor.temp_c"] = mean["outdoor.temp_c"].ffill(limit=3)   # reported every 10 min
+
+        def col(c: str, digits: int = 2) -> list:
+            return [None if pd.isna(v) else round(float(v), digits) for v in mean[c]]
+
+        inlet = self.src.store.window("ambient", lo, m + 1)
+        temp = self.src.store.window(config.TARGET, lo, m + 1)
+        with np.errstate(all="ignore"):
+            inlet_mean = np.nanmean(inlet, 0)
+        hot = (np.nan_to_num(temp) >= config.THRESHOLD_C).sum(0).astype(float)
+        hot[datastate_down(temp)] = np.nan
+        bucket = (np.arange(lo, m + 1) - lo) // step
+
+        def node_side(v: np.ndarray, digits: int) -> list:
+            s = pd.Series(v).groupby(bucket).mean()
+            return [None if pd.isna(x) else round(float(x), digits) for x in s]
+
+        return {"times": [self.when(lo + k * step) for k in range(len(mean))], "step_min": step,
+                "pue": col("power.pue", 3), "it_kw": col("power.it_kw", 0),
+                "cooling_kw": [None if pd.isna(a) else round(float(a), 0) for a in
+                               mean[["power.chiller_kw", "power.air_units_kw",
+                                     "power.pumps_kw"]].sum(axis=1, min_count=3)],
+                **{f"{loop}_{k}": col(f"{loop}.{k}", 1) for loop in LOOPS
+                   for k in ("supply_c", "return_c")},
+                **{f"{u}_supply_c": col(f"{u}.supply_c", 1) for u in AIR_UNITS},
+                "outdoor_c": col("outdoor.temp_c", 1),
+                "node_inlet_c": node_side(inlet_mean, 2), "hot_nodes": node_side(hot, 1)}
 
     def node(self, node: int, minutes: int = HISTORY_MIN) -> dict:
         if not 0 <= node < config.N_NODES:
