@@ -12,7 +12,7 @@ from cassandra.web.app import create_app
 from cassandra.web.clock import Clock, years_back
 from cassandra.web.db import Database
 from cassandra.web.service import MinuteService
-from cassandra.web.sources import SHOWN, Sources
+from cassandra.web.sources import GANGLIA, SHOWN, Sources
 
 N, T = config.N_NODES, 600
 START = pd.Timestamp("2022-01-11", tz="UTC")
@@ -49,7 +49,7 @@ class FixedNow:
 
 
 def make(clock_minute, temp_future=None, starts=None):
-    grids = {m: np.full((N, T), 50.0, np.float32) for m in SHOWN}
+    grids = {m: np.full((N, T), 50.0, np.float32) for m in SHOWN + GANGLIA}
     if temp_future is not None:      # a reading after the clock that must never be shown
         grids[config.TARGET][:, clock_minute + 1:] = temp_future
     warn = {h: np.zeros((N, T), np.float16) for h in (5, 10, 15)}
@@ -239,3 +239,43 @@ def test_inbox_shows_a_hold_made_just_before_the_warning():
     svc.engine.set_limits(Limits(persist_min=1, hold_min=20, job_start_threshold=0.3))
     a = svc.alerts()["alerts"][0]
     assert a["start_minute"] == 100 and a["action"] == "hold node" and "job-start" in a["reason"]
+
+
+def test_gpu_clock_states():
+    svc, _ = make(300)
+    g = svc.src.store.grids
+    g["Gpu0_sm_clock"][3, 300], g["Gpu0_power_usage"][3, 300] = 1530, 250   # full speed
+    g["Gpu1_sm_clock"][3, 300], g["Gpu1_power_usage"][3, 300] = 1450, 250   # reduced
+    g["Gpu2_sm_clock"][3, 300], g["Gpu2_power_usage"][3, 300] = 135, 40     # idle
+    g["Gpu3_sm_clock"][3, 280:301] = np.nan       # nothing in the last 10 minutes
+    g["Gpu0_sm_clock"][4, 298:301] = np.nan       # last reading 3 minutes ago
+    states = [x["state"] for x in svc.node(3)["gpus"]]
+    assert states == ["full speed", "reduced", "idle", "no recent reading"]
+    assert svc.node(3)["gpus"][3]["age_min"] == 21
+    assert svc.node(4)["gpus"][0]["age_min"] == 3
+
+
+def test_hint_tells_workload_from_cooling():
+    svc, _ = make(300)
+    g = svc.src.store.grids
+    g["total_power"][:, 300] = np.linspace(300, 1500, N)
+    g["ambient"][:, 300] = 22.0
+    g["ambient"][9, 300] = 29.0
+    assert svc.node(9)["hint"]["kind"] == "cooling"
+    assert svc.node(N - 1)["hint"]["kind"] == "workload"
+    assert svc.node(10)["hint"]["kind"] == "mixed"
+
+
+def test_jobs_on_the_node_never_show_their_end():
+    svc, _ = make(300)
+    idx = np.full((N, T), -1, np.int32)
+    idx[3, 200:400] = 0                       # job 0 runs 200-399, still running at 300
+    idx[3, 100:150] = 1
+    svc.src.job_index = idx
+    svc.src.jobs = pd.DataFrame({"job": ["aaaa1111bbbb", "cccc2222dddd"], "num_nodes": [4, 1],
+                                 "gpus_per_node": [4, np.nan], "time_limit_min": [1440, 60],
+                                 "qos": [1, 0], "partition": [2, 2], "start_min": [200, 100],
+                                 "end_min": [400, 150]})
+    jobs = svc.node(3)["jobs"]
+    assert [(j["job"], j["running"]) for j in jobs] == [("aaaa1111bb", True), ("cccc2222dd", False)]
+    assert all("end" not in k for j in jobs for k in j)

@@ -16,6 +16,7 @@ import math
 from collections import deque
 
 import numpy as np
+import pandas as pd
 
 from cassandra import config
 from cassandra.data import racks
@@ -25,9 +26,15 @@ from cassandra.rules.log import record
 from cassandra.web import datastate
 from cassandra.web.clock import Clock
 from cassandra.web.db import Database
-from cassandra.web.sources import HORIZONS, SHOWN, Sources
+from cassandra.web.sources import GANGLIA, HORIZONS, SHOWN, Sources
 
 HISTORY_MIN = 180
+JOBS_BACK_MIN = 1440
+MAX_CLOCK_MHZ = 1530      # V100 maximum boost clock
+BUSY_GPU_W = 150          # a GPU drawing more than this is doing work
+REDUCED_SHARE = 0.98      # busy and below this share of the maximum clock: reduced
+GPU_RECENT_MIN = 10        # Ganglia readings older than this are not shown
+ASHRAE_INLET_C = 27       # top of the ASHRAE recommended inlet range (18-27 C)
 SENSOR_DAY_MIN = 1440
 CHUNK_MIN = 1440
 COOLING_SHOWN_MIN = 30
@@ -142,6 +149,14 @@ class MinuteService:
         self._save_state()
         return m
 
+    def warm(self) -> None:
+        """Read the last day of every sensor once, so the first views are not slowed by
+        reading 980 separate places on disk per sensor (the grids are stored node by node)."""
+        m = self.minute()
+        if 0 <= m < self.src.store.n_minutes:
+            for metric in SHOWN + GANGLIA:
+                self.src.store.window(metric, max(0, m - SENSOR_DAY_MIN + 1), m + 1)
+
     # --- views --------------------------------------------------------------------------
     def fleet(self) -> dict:
         m = self.advance()
@@ -178,7 +193,8 @@ class MinuteService:
             out["readings"][metric] = clean(self.src.store.values(metric, nodes, mins))
         day = np.arange(max(0, m - SENSOR_DAY_MIN + 1), m + 1)   # only minutes with data
         out["sensors"] = {metric: datastate.sensor_state(
-            self.src.store.values(metric, np.full(day.shape, node), day)) for metric in SHOWN}
+            self.src.store.values(metric, np.full(day.shape, node), day))
+            for metric in SHOWN + GANGLIA}
         now = {metric: np.array([out["readings"][metric][-1] if out["readings"][metric][-1]
                                  is not None else np.nan]) for metric in datastate.CORE}
         out["node_state"] = datastate.node_states(now)[0]
@@ -201,6 +217,16 @@ class MinuteService:
             else:
                 change = float(self.src.change[h][node, m - self.src.pred_start])
                 out["forecast"][h] = round(temp_now + change, 2)
+        for metric in GANGLIA:
+            out["readings"][metric] = clean(self.src.store.values(metric, nodes, mins))
+        out["gpus"] = [self._gpu(out["readings"], out["sensors"], g) for g in range(4)]
+        out["hint"] = self._hint(node, m)
+        out["jobs"] = self._jobs(node, m)
+        s = self.src.starts
+        last = s[(s["node"] == node) & (s["minute"] <= m)]
+        out["last_start"] = (None if last.empty else
+                             {"time": self.when(int(last["minute"].iloc[-1])),
+                              "risk": round(float(last["risk"].iloc[-1]), 3)})
         out["decisions"] = self.db.decisions(m, limit=20, node=node)
         until = self.engine.state.held_until.get(node, -1)
         out["held_until"] = self.when(until) if until > m else None
@@ -259,6 +285,73 @@ class MinuteService:
             self.db.set_alert(node, start, by, snooze_until=m + snooze_min)
         else:
             raise ValueError(f"unknown action {action}")
+
+    @staticmethod
+    def _gpu(readings: dict, sensors: dict, g: int) -> dict:
+        """Ganglia reports in bursts: use its latest reading of the last GPU_RECENT_MIN
+        minutes and say how old it is; with none that recent, say when the last one was."""
+        def latest(values):
+            for age, v in enumerate(reversed(values[-GPU_RECENT_MIN:])):
+                if v is not None:
+                    return v, age
+            return None, None
+        clock, age = latest(readings[f"Gpu{g}_sm_clock"])
+        power, _ = latest(readings[f"Gpu{g}_power_usage"])
+        if clock is None or power is None:
+            state = "no recent reading"
+            age = sensors[f"Gpu{g}_sm_clock"]["minutes_since"]
+        elif power < BUSY_GPU_W:
+            state = "idle"
+        elif clock < REDUCED_SHARE * MAX_CLOCK_MHZ:
+            state = "reduced"
+        else:
+            state = "full speed"
+        return {"gpu": g, "clock_mhz": clock, "power_w": power, "state": state, "age_min": age,
+                "share": None if clock is None else round(clock / MAX_CLOCK_MHZ, 3)}
+
+    def _hint(self, node: int, m: int) -> dict:
+        """Is the heat coming from the job or from the cooling? A plain comparison of this
+        node's power and inlet air with the rest of the machine at the same minute."""
+        power = self.src.store.window("total_power", m, m + 1)[:, 0]
+        inlet = self.src.store.window("ambient", m, m + 1)[:, 0]
+        p, a = power[node], inlet[node]
+        if np.isnan(p) or np.isnan(a):
+            return {"kind": "unknown", "text": "Not enough readings to tell"}
+        p_rank = float(np.nanmean(power < p))
+        a_rank = float(np.nanmean(inlet < a))
+        if a >= ASHRAE_INLET_C or a_rank >= 0.9:
+            kind, text = "cooling", (f"Inlet air {a:.1f} C is warmer than {a_rank:.0%} of nodes: "
+                                     "check cooling and airflow")
+        elif p_rank >= 0.75:
+            kind, text = "workload", (f"Node power {p:.0f} W is higher than {p_rank:.0%} of nodes "
+                                      "with normal inlet air: the job is driving the heat")
+        else:
+            kind, text = "mixed", "Power and inlet air are both typical: no single cause"
+        return {"kind": kind, "text": text, "power_rank": round(p_rank, 3),
+                "inlet_rank": round(a_rank, 3), "inlet_c": round(float(a), 1)}
+
+    def _jobs(self, node: int, m: int) -> list[dict]:
+        if self.src.job_index is None:
+            return []
+        lo = max(0, m - JOBS_BACK_MIN + 1)
+        rows = np.asarray(self.src.job_index[node, lo:m + 1])
+        now = int(rows[-1])
+        seen = [int(r) for r in dict.fromkeys(rows[::-1].tolist()) if r >= 0][:8]
+        s = self.src.starts
+        out = []
+        for r in seen:
+            j = self.src.jobs.iloc[r]
+            risk = s[(s["node"] == node) & (s["minute"] == int(j["start_min"]))]["risk"]
+            out.append({
+                "job": str(j["job"])[:10], "running": r == now,
+                "start": self.when(int(j["start_min"])),
+                "nodes": int(j["num_nodes"]),
+                "gpus": None if pd.isna(j["gpus_per_node"]) else int(j["gpus_per_node"]),
+                "limit_min": None if pd.isna(j["time_limit_min"]) else int(j["time_limit_min"]),
+                "qos": None if pd.isna(j["qos"]) else int(j["qos"]),
+                "partition": None if pd.isna(j["partition"]) else int(j["partition"]),
+                "start_risk": None if risk.empty else round(float(risk.iloc[0]), 3)})
+        return out
 
     def decisions(self, limit: int = 100, action: str | None = None,
                   node: int | None = None, rack: int | None = None) -> dict:

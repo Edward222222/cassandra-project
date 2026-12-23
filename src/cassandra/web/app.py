@@ -41,6 +41,7 @@ def create_app(service: MinuteService | None = None) -> FastAPI:
     @asynccontextmanager
     async def lifespan(_app):
         svc().advance()          # catch the rule engine up before the first request
+        svc().warm()
         yield
 
     app = FastAPI(title="Cassandra", docs_url=None, redoc_url=None, lifespan=lifespan)
