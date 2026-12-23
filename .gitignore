@@ -231,3 +231,6 @@ __marimo__/
 # Secrets (pseudonymisation key, app secret) never live in the repo
 .secrets/
 *.key
+
+# demo packs (data, never committed)
+/demo/
