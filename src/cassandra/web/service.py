@@ -23,7 +23,7 @@ from cassandra.data import racks
 from cassandra.rules.engine import JobStart, RuleEngine
 from cassandra.rules.limits import Limits
 from cassandra.rules.log import record
-from cassandra.web import datastate
+from cassandra.web import datastate, history
 from cassandra.web.clock import Clock
 from cassandra.web.db import Database
 from cassandra.web.sources import GANGLIA, HORIZONS, SHOWN, Sources
@@ -37,6 +37,8 @@ GPU_RECENT_MIN = 10        # Ganglia readings older than this are not shown
 NAGIOS_EVERY_MIN = 15     # Nagios checks every node every 15 minutes
 SERIES_MIN = 360          # machine-wide charts on Fleet: last 6 hours
 FEED_SHOWN = 12
+HANDOVER_MIN = 480       # shift handover: the last 8 hours
+PERIODS = {"all": None, "7d": 7 * 1440, "today": None}
 ASHRAE_INLET_C = 27       # top of the ASHRAE recommended inlet range (18-27 C)
 SENSOR_DAY_MIN = 1440
 CHUNK_MIN = 1440
@@ -120,10 +122,11 @@ class MinuteService:
         return d["stepped"]
 
     def advance(self) -> int:
-        """Step the rule engine up to the clock's minute; returns that minute."""
+        """Step the rule engine up to the clock's minute; returns the minute the views show
+        (the clock's, or the last minute of data once the data has ended)."""
         m = self.minute()
         if self.stepped is not None and m <= self.stepped:
-            return m
+            return min(m, self.src.store.n_minutes - 1)
         first = self.src.pred_start if self.stepped is None else self.stepped + 1
         logged = self.db.last_minute()
         hi_all = min(m, self.src.pred_stop - 1)
@@ -150,7 +153,7 @@ class MinuteService:
                                            for d in made])
         self.stepped = m
         self._save_state()
-        return m
+        return min(m, self.src.store.n_minutes - 1)   # past the end: show the last minute
 
     def warm(self) -> None:
         """Read the last day of every sensor once, so the first views are not slowed by
@@ -400,6 +403,69 @@ class MinuteService:
                 "partition": None if pd.isna(j["partition"]) else int(j["partition"]),
                 "start_risk": None if risk.empty else round(float(risk.iloc[0]), 3)})
         return out
+
+    # --- history (#130) ----------------------------------------------------------------
+    def _stats(self, lo: int, hi: int, m: int) -> dict:
+        back = lo - self.engine.limits.max_hold_min - history.HORIZON
+        decisions = self.db.decisions_between(back, hi)
+        return history.period_stats(self.src, decisions, self.engine.limits.warn_threshold,
+                                    lo, hi, m)
+
+    def _day(self, day: int, m: int) -> dict:
+        """One day's figures; days that can no longer change are saved."""
+        lo, hi = max(day * 1440, self.src.pred_start), (day + 1) * 1440
+        final = hi + history.HORIZON <= m + 1
+        if final:
+            saved = self.db.history_day(day)
+            if saved is not None:
+                return saved
+        out = self._stats(lo, hi, m)
+        out["date"] = self.src.store.timestamp(day * 1440).date().isoformat()
+        if final:
+            self.db.save_history_day(day, out)
+        return out
+
+    def history(self, period: str = "all") -> dict:
+        m = self.advance()
+        if not self.src.has_predictions(min(m, self.src.pred_stop - 1)) or m < self.src.pred_start:
+            return {"minute": m, "time": self.when(m), "days": [], "total": None}
+        last = min(m, self.src.pred_stop - 1)
+        first = self.src.pred_start // 1440
+        if period == "7d":
+            first = max(first, last // 1440 - 6)
+        elif period == "today":
+            first = last // 1440
+        days = [self._day(d, m) for d in range(first, last // 1440 + 1)]
+        total = history.combine(days)
+        hand_lo = max(self.src.pred_start, m - HANDOVER_MIN + 1)
+        handover = self._stats(hand_lo, m + 1, m)
+        open_alerts = [a for a in self.alerts()["alerts"] if a["status"] == "open"]
+        return {
+            "minute": m, "time": self.when(m), "period": period,
+            "from": self.when(max(first * 1440, self.src.pred_start)),
+            "days": [{k: d[k] for k in ("date", "events", "responses", "actions", "job_starts",
+                                         "jobs_waited", "node_hours_held", "rack_hot_min")}
+                     for d in days],
+            "total": total, "rates": history.summary(total),
+            "handover": {"from": self.when(hand_lo), "events": handover["events"],
+                         "responses": handover["responses"], "actions": handover["actions"],
+                         "jobs_waited": handover["jobs_waited"],
+                         "open_warnings": sum(a["kind"] == "warning" for a in open_alerts),
+                         "open_hot": sum(a["kind"] == "hot" for a in open_alerts),
+                         "health": self.health(m)}}
+
+    def history_csv(self, period: str = "all") -> str:
+        h = self.history(period)
+        cols = ["date", "events", "acted", "flagged", "warned_no_action", "missed", "holds",
+                "cooling_requests", "flags", "job_starts", "jobs_waited", "node_hours_held"]
+        lines = [",".join(cols)]
+        for d in h["days"]:
+            r, a = d["responses"], d["actions"]
+            lines.append(",".join(str(v) for v in (
+                d["date"], d["events"], r["acted"], r["flagged"], r["warned"], r["missed"],
+                a.get("hold node", 0), a.get("request cooling", 0), a.get("flag", 0),
+                d["job_starts"], d["jobs_waited"], d["node_hours_held"])))
+        return "\n".join(lines) + "\n"
 
     def decisions(self, limit: int = 100, action: str | None = None,
                   node: int | None = None, rack: int | None = None) -> dict:

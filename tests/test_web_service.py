@@ -298,3 +298,10 @@ def test_fleet_series_cover_the_last_six_hours():
     svc, _ = make(400)
     s = svc.fleet()["series"]
     assert len(s["hot"]) == 360 and len(s["warnings"]) == 360 and s["warnings"][-1] == 1
+
+
+def test_views_show_the_last_minute_after_the_data_ends():
+    svc, now = make(590)
+    now.t += timedelta(minutes=60)
+    assert svc.status()["state"] == "end_of_data"
+    assert svc.fleet()["minute"] == T - 1 and svc.node(3)["minute"] == T - 1

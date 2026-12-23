@@ -38,6 +38,10 @@ create table if not exists alerts (
     updated_at text,
     primary key (node, start_minute)
 );
+create table if not exists history_days (
+    day integer primary key,
+    data text not null
+);
 create table if not exists settings (
     key text primary key,
     value text not null,
@@ -70,6 +74,26 @@ class Database:
         with self.lock, self.conn:
             self.conn.execute("delete from decisions where minute > ?", (minute,))
             self.conn.execute("delete from settings where key = 'engine'")
+            self.conn.execute("delete from history_days where day >= ?", (minute // 1440,))
+
+    def history_day(self, day: int) -> dict | None:
+        with self.lock:
+            row = self.conn.execute("select data from history_days where day = ?",
+                                    (day,)).fetchone()
+        return json.loads(row[0]) if row else None
+
+    def save_history_day(self, day: int, data: dict) -> None:
+        with self.lock, self.conn:
+            self.conn.execute("insert or replace into history_days (day, data) values (?, ?)",
+                              (day, json.dumps(data)))
+
+    def decisions_between(self, lo: int, hi: int) -> list[dict]:
+        """Every decision with lo <= minute < hi, oldest first (no checks or limits)."""
+        with self.lock:
+            rows = self.conn.execute(
+                "select minute, action, node, rack, hold_until_minute from decisions "
+                "where minute >= ? and minute < ? order by minute, id", (lo, hi)).fetchall()
+        return [dict(r) for r in rows]
 
     def last_minute(self) -> int | None:
         with self.lock:

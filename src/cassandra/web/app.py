@@ -6,7 +6,7 @@ from contextlib import asynccontextmanager
 from pathlib import Path
 
 from fastapi import FastAPI, HTTPException, Query
-from fastapi.responses import FileResponse
+from fastapi.responses import FileResponse, PlainTextResponse
 from fastapi.staticfiles import StaticFiles
 
 from cassandra import config
@@ -42,6 +42,7 @@ def create_app(service: MinuteService | None = None) -> FastAPI:
     async def lifespan(_app):
         svc().advance()          # catch the rule engine up before the first request
         svc().warm()
+        svc().history("all")     # work out and save the finished days once
         yield
 
     app = FastAPI(title="Cassandra", docs_url=None, redoc_url=None, lifespan=lifespan)
@@ -79,6 +80,16 @@ def create_app(service: MinuteService | None = None) -> FastAPI:
         except ValueError as e:
             raise HTTPException(400, str(e)) from e
         return {"ok": True}
+
+    @app.get("/api/history")
+    def history(period: str = Query("all", pattern="^(all|7d|today)$")):
+        return svc().history(period)
+
+    @app.get("/api/history.csv")
+    def history_csv(period: str = Query("all", pattern="^(all|7d|today)$")):
+        name = f"cassandra-history-{period}.csv"
+        return PlainTextResponse(svc().history_csv(period), media_type="text/csv",
+                                 headers={"Content-Disposition": f'attachment; filename="{name}"'})
 
     @app.get("/api/decisions")
     def decisions(limit: int = Query(100, ge=1, le=1000), action: str | None = None,

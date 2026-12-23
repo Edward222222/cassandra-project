@@ -86,3 +86,9 @@ table.t td { padding: 7px 8px; border-bottom: 1px solid var(--row); vertical-ali
 .popover .row { justify-content: flex-start; }
 [hidden] { display: none !important; }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }
+@media print {
+  .top, .banner, .drawer, .modal, .popover, .seg, .btn { display: none !important; }
+  body { background: #fff; color: #000; }
+  .card { background: #fff; border-color: #bbb; break-inside: avoid; }
+  .small, .note, .lab { color: #333; }
+}

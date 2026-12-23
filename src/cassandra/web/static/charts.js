@@ -71,4 +71,30 @@ function spark(values, color, width = 240, height = 52) {
   return s;
 }
 
-window.Charts = { svg, lineChart, spark };
+// Vertical bars over categories, side by side or stacked.
+// series: [{values, color, name}]; labels: one per bar, shown every `every` bars.
+function barChart({ labels, series, stacked = false, width = 640, height = 220, every = 1, fmtY = (v) => Math.round(v).toLocaleString("en-GB"), aria = "" }) {
+  const L = 48, R = 8, T = 10, B = 26, pw = width - L - R, ph = height - T - B, n = labels.length;
+  const totals = labels.map((_, i) => (stacked ? series.reduce((a, s) => a + (s.values[i] || 0), 0) : Math.max(...series.map((s) => s.values[i] || 0))));
+  const ymax = Math.max(1, ...totals) * 1.08;
+  const s = svg("svg", { viewBox: `0 0 ${width} ${height}`, width: "100%", role: "img", "aria-label": aria });
+  for (let k = 0; k <= 4; k++) {
+    const v = ymax * k / 4, y = T + ph - ph * k / 4;
+    s.append(svg("line", { x1: L, x2: width - R, y1: y, y2: y, stroke: "#1d3a5c" }), svg("text", { x: L - 6, y: y + 4, fill: "#a3b8cf", "font-size": 10, "text-anchor": "end" }, fmtY(v)));
+  }
+  const slot = pw / n;
+  labels.forEach((lab, i) => {
+    let base = 0;
+    series.forEach((se, k) => {
+      const v = se.values[i] || 0, h = ph * v / ymax;
+      let x, w, y;
+      if (stacked) { x = L + slot * i + slot * 0.12; w = slot * 0.76; y = T + ph - ph * (base + v) / ymax; base += v; }
+      else { w = slot * 0.76 / series.length; x = L + slot * i + slot * 0.12 + w * k; y = T + ph - h; }
+      s.append(svg("rect", { x, y, width: Math.max(w - 1, 1), height: Math.max(h, 0), fill: se.color }, svg("title", {}, `${lab}${se.name ? " · " + se.name : ""}: ${fmtY(v)}`)));
+    });
+    if (i % every === 0) s.append(svg("text", { x: L + slot * i + slot / 2, y: height - 8, fill: "#a3b8cf", "font-size": 10, "text-anchor": "middle" }, lab));
+  });
+  return s;
+}
+
+window.Charts = { svg, lineChart, spark, barChart };
