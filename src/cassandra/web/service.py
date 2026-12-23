@@ -92,7 +92,7 @@ class MinuteService:
         self.src, self.clock, self.db = sources, clock, db
         self.controls = Controls(db)
         self._hot_days: dict[int, tuple[np.ndarray, int]] = {}   # data hall timeline
-        self._reference: dict | None = None    # training-month input statistics
+        self._reference: dict | None = sources.reference   # training-month input statistics
         self.started = datetime.now(UTC)
         self.engine = RuleEngine(db.limits() or Limits())
         self.stepped: int | None = self._load_state()   # last minute the engine processed
@@ -112,7 +112,7 @@ class MinuteService:
 
     def status(self) -> dict:
         m = self.minute()
-        if m < 0:
+        if m < getattr(self.src.store, "first_minute", 0):
             state = "before_data"
         elif m >= self.src.store.n_minutes:
             state = "end_of_data"
@@ -131,7 +131,11 @@ class MinuteService:
             temp = self.src.store.window(config.TARGET, m, m + 1)[:, 0]
             hot = int(np.sum(np.nan_to_num(temp) >= config.THRESHOLD_C))
         last = None if state == "before_data" else self.when(min(m, self.src.store.n_minutes - 1))
+        pack = (None if self.src.pack is None else
+                {"start": self.when(self.src.pack["start_minute"]),
+                 "stop": self.when(self.src.pack["stop_minute"] - 1)})
         return {"time": self.when(m), "minute": m, "state": state, "last_reading": last,
+                "pack": pack,
                 "feed": "down" if feed else "ok", "predictions": predictions,
                 "fallback": fallback, "hot_nodes": hot,
                 "mode": self.controls.mode,
@@ -405,7 +409,8 @@ class MinuteService:
         if span not in HALL_SPANS:
             raise ValueError(f"span must be one of {', '.join(HALL_SPANS)}")
         m = self.advance()
-        at = m if at is None else max(m - HALL_BACK_MIN, min(int(at), m))
+        first = getattr(self.src.store, "first_minute", 0)
+        at = m if at is None else max(m - HALL_BACK_MIN, first, min(int(at), m))
         out = {"time": self.when(at), "minute": at, "now": self.when(m), "now_minute": m,
                "live": at == m}
         snap = {metric: self.src.store.window(metric, at, at + 1)[:, 0]

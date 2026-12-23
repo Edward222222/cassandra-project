@@ -135,6 +135,10 @@ function render() {
     $("screen-title").textContent = "No data yet";
     $("screen-text").textContent = "Telemetry for this period has not arrived.";
   }
+  if (s.pack && s.state !== "live") {
+    const day = { day: "numeric", month: "short", year: "numeric" };
+    $("screen-text").textContent = `This demo data covers ${fmtTime(s.pack.start, day)} to ${fmtTime(s.pack.stop, day)}. Restart the app with CASSANDRA_CLOCK set to a time in that window.`;
+  }
 
   const open = state.alerts.filter((a) => a.status === "open").length;
   $("inbox-count").hidden = open === 0;

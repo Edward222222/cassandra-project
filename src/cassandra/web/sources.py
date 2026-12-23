@@ -12,6 +12,7 @@
 """
 from __future__ import annotations
 
+import json
 from dataclasses import dataclass
 
 import numpy as np
@@ -41,6 +42,8 @@ class Sources:
     nagios: pd.DataFrame | None = None    # minute, node, check, value, drained (not-OK rows)
     facility: pd.DataFrame | None = None  # indexed by timeline minute; one column per measure
     model: str = MODEL
+    reference: dict | None = None         # training-month input statistics (demo packs)
+    pack: dict | None = None              # set when running on a demo pack
 
     def __post_init__(self):
         self.out_keys, self.out_sets = nagios_out(self.nagios)
@@ -61,6 +64,9 @@ class Sources:
 
     @classmethod
     def load(cls) -> Sources:
+        """The full processed data, or a demo pack if the processed folder holds one."""
+        if (config.processed_dir() / PACK_FILE).exists():
+            return cls.load_pack(config.processed_dir())
         store = GridStore(metrics=SHOWN + GANGLIA)
         start, _ = inputs.window(store, "test")
         folder = config.processed_dir() / "final_test"
@@ -73,6 +79,54 @@ class Sources:
         jobs = pd.read_parquet(jf / "job_attrs.parquet", columns=JOB_COLUMNS)
         return cls(store, start, warn, change, starts, job_index, jobs, load_nagios(store),
                    load_facility(store))
+
+    @classmethod
+    def load_pack(cls, folder) -> Sources:
+        """A demo pack: every source cut to a window of a few days, on the usual timeline."""
+        info = json.loads((folder / PACK_FILE).read_text())
+        lo, hi = info["start_minute"], info["stop_minute"]
+        store = GridStore.from_pack(folder, SHOWN + GANGLIA, lo, hi)
+        pf = folder / "final_test"
+        warn = {h: np.load(pf / f"warn_h{h}.npy", mmap_mode="r") for h in HORIZONS}
+        change = {h: np.load(pf / f"gbm_h{h}.npy", mmap_mode="r") for h in HORIZONS}
+        starts = pd.read_parquet(folder / "replay" / "test_job_starts.parquet",
+                                 columns=["node", "minute", "risk", "qos"])
+        jf = folder / "job_features"
+        job_index = OffsetColumns(np.load(jf / "job_index.npy", mmap_mode="r"), lo)
+        jobs = pd.read_parquet(jf / "job_attrs.parquet", columns=JOB_COLUMNS)
+        ref = folder / "model" / "drift_reference.json"
+        src = cls(store, info["pred_start_minute"], warn, change, starts, job_index, jobs,
+                  load_nagios(store), load_facility(store))
+        src.reference = json.loads(ref.read_text()) if ref.exists() else None
+        src.pack = info
+        return src
+
+
+PACK_FILE = "pack.json"
+
+
+class OffsetColumns:
+    """A (nodes, minutes) array that holds only minutes [first, first + width) of the
+    timeline but is indexed by timeline minute, like the full array. Minutes it does not hold
+    read as ``fill`` (-1: no job)."""
+
+    def __init__(self, data: np.ndarray, first: int, fill: int = -1):
+        self.data, self.first, self.fill = data, int(first), fill
+        self.shape = (data.shape[0], self.first + data.shape[1])
+
+    def __getitem__(self, key):
+        rows, cols = key
+        width = self.data.shape[1]
+        if isinstance(cols, slice):
+            a, b, step = cols.indices(self.shape[1])
+            want = np.arange(a, b, step)
+        else:
+            want = np.asarray(cols)
+        local = want - self.first
+        ok = (local >= 0) & (local < width)
+        picked = self.data[rows, np.clip(local, 0, width - 1)]
+        out = np.where(ok, picked, self.fill)
+        return out.item() if np.ndim(out) == 0 else out
 
 
 def nagios_out(nagios: pd.DataFrame | None) -> tuple[np.ndarray, list[set[int]]]:
