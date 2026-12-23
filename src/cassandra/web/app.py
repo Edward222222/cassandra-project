@@ -4,8 +4,9 @@ from __future__ import annotations
 import json
 from contextlib import asynccontextmanager
 from pathlib import Path
+from typing import Annotated
 
-from fastapi import FastAPI, HTTPException, Query
+from fastapi import Depends, FastAPI, HTTPException, Query
 from fastapi.responses import FileResponse, PlainTextResponse
 from fastapi.staticfiles import StaticFiles
 
@@ -19,6 +20,17 @@ from cassandra.web.sources import Sources
 TUNED = config.REPO_ROOT / "reports" / "replay.json"
 STATIC = Path(__file__).parent / "static"
 ALERT_ACTIONS = ("acknowledge", "reopen", "assign", "snooze")
+
+
+def audit_filters(source: str = Query("all", pattern="^(all|rules|operators)$"),
+                  action: str | None = None, trigger: str | None = None,
+                  node: int | None = None, rack: int | None = None,
+                  q: str | None = Query(None, max_length=80)) -> dict:
+    return {"source": source, "action": action, "trigger": trigger, "node": node,
+            "rack": rack, "text": q}
+
+
+AuditFilters = Annotated[dict, Depends(audit_filters)]
 
 
 def default_service() -> MinuteService:
@@ -90,6 +102,20 @@ def create_app(service: MinuteService | None = None) -> FastAPI:
         name = f"cassandra-history-{period}.csv"
         return PlainTextResponse(svc().history_csv(period), media_type="text/csv",
                                  headers={"Content-Disposition": f'attachment; filename="{name}"'})
+
+    @app.get("/api/audit")
+    def audit(f: AuditFilters, limit: int = Query(50, ge=1, le=500),
+              before: int | None = None):
+        return svc().audit(**f, limit=limit, before=before)
+
+    @app.get("/api/audit.csv")
+    def audit_csv(f: AuditFilters):
+        return PlainTextResponse(svc().audit_csv(**f), media_type="text/csv", headers={
+            "Content-Disposition": 'attachment; filename="cassandra-audit.csv"'})
+
+    @app.get("/api/delayed-jobs")
+    def delayed_jobs(limit: int = Query(10, ge=1, le=100)):
+        return svc().delayed_jobs(limit)
 
     @app.get("/api/decisions")
     def decisions(limit: int = Query(100, ge=1, le=1000), action: str | None = None,

@@ -326,16 +326,23 @@ class MinuteService:
         m = self.advance()
         if start > m:
             raise ValueError("alert starts after the clock")
+        since = self.src.store.timestamp(start).strftime("%d %b %H:%M UTC")
         if action == "acknowledge":
             self.db.set_alert(node, start, by, status="acknowledged")
+            detail = f"acknowledged the warning on node {node} (since {since})"
         elif action == "reopen":
             self.db.set_alert(node, start, by, status="open")
+            detail = f"reopened the warning on node {node} (since {since})"
         elif action == "assign":
             self.db.set_alert(node, start, by, assignee=assignee or by)
+            detail = f"assigned the warning on node {node} to {assignee or by}"
         elif action == "snooze":
             self.db.set_alert(node, start, by, snooze_until=m + snooze_min)
+            detail = f"snoozed the warning on node {node} for {snooze_min} minutes"
         else:
             raise ValueError(f"unknown action {action}")
+        self.db.log(m, self.when(m), by, f"alert {action}", detail, node=node,
+                    rack=int(racks.rack_of(node)))
 
     @staticmethod
     def _gpu(readings: dict, sensors: dict, g: int) -> dict:
@@ -466,6 +473,55 @@ class MinuteService:
                 a.get("hold node", 0), a.get("request cooling", 0), a.get("flag", 0),
                 d["job_starts"], d["jobs_waited"], d["node_hours_held"])))
         return "\n".join(lines) + "\n"
+
+    # --- audit log (#58) -----------------------------------------------------------------
+    def audit(self, **filters) -> dict:
+        m = self.advance()
+        entries = self.db.audit(m, **filters)
+        return {"minute": m, "time": self.when(m), "counts": self.db.counts(m),
+                "operator_actions": self.db.operator_count(m), "entries": entries,
+                "next_before": entries[-1]["minute"] if len(entries) == filters.get("limit", 50)
+                else None}
+
+    def audit_csv(self, **filters) -> str:
+        import csv
+        import io
+        filters["limit"] = 100_000
+        buf = io.StringIO()
+        w = csv.writer(buf)
+        w.writerow(["time", "actor", "action", "node", "rack", "trigger", "reason",
+                    "checks_passed"])
+        for e in self.audit(**filters)["entries"]:
+            checks = e.get("checks") or {}
+            passed = f"{sum(c['passed'] for c in checks.values())}/{len(checks)}" if checks else ""
+            w.writerow([e["time"], e["actor"], e["action"], e.get("node"), e.get("rack"),
+                        e.get("trigger") or "", e["reason"], passed])
+        return buf.getvalue()
+
+    def delayed_jobs(self, limit: int = 10) -> list[dict]:
+        """The latest job starts that landed on a held node, newest first."""
+        m = self.advance()
+        holds = [d for d in self.db.decisions_between(m - 7 * 1440, m + 1)
+                 if d["action"] == "hold node"]
+        s = self.src.starts
+        out = []
+        for h in reversed(holds):
+            st = s[(s["node"] == h["node"]) & (s["minute"] >= h["minute"])
+                   & (s["minute"] < h["hold_until_minute"]) & (s["minute"] <= m)]
+            for minute in st["minute"].to_numpy()[::-1]:
+                job = None
+                if self.src.job_index is not None:
+                    r = int(self.src.job_index[h["node"], minute])
+                    if r >= 0:
+                        j = self.src.jobs.iloc[r]
+                        job = {"job": str(j["job"])[:10], "nodes": int(j["num_nodes"]),
+                               "qos": None if pd.isna(j["qos"]) else int(j["qos"])}
+                out.append({"node": h["node"], "start": self.when(int(minute)),
+                            "held_at": self.when(h["minute"]),
+                            "wait_min": int(h["hold_until_minute"] - minute), "job": job})
+                if len(out) >= limit:
+                    return out
+        return out
 
     def decisions(self, limit: int = 100, action: str | None = None,
                   node: int | None = None, rack: int | None = None) -> dict:
