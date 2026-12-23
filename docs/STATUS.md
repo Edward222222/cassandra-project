@@ -31,6 +31,49 @@ the commit and seed it was produced with.
 | Rule layer replayed: settings tuned on the tuning days, then the test period | `reports/replay.md` (+ `.json`, `.png`) | #11 |
 | Experiments to improve the models | added to the evaluation table as each is run | #95 |
 
+## 2026-12-23 (dashboard, #12)
+- New package `cassandra.web`: a FastAPI app with a plain HTML/JS page that polls every
+  20 s, and SQLite for decisions, alerts, operator actions, limits and settings. Run with
+  `python -m cassandra.web` (http://127.0.0.1:8000).
+- Clock (#127): real UTC time minus 5 years, no playback. `CASSANDRA_CLOCK` sets a start
+  time for development only. The rule engine runs live minute by minute, saves its state and
+  resumes after a restart; setting the clock back clears everything after it.
+- Data states (#128): monitoring feed down (at least 90% of nodes silent), silent nodes,
+  partial nodes and unavailable sensors are shown separately. After 31 March 2022 the app
+  shows an end-of-data screen with the last real reading.
+- Eight tabs: Live node view (#56), Fleet floor plan with Nagios health (#57), History
+  (#130), Audit log (#58), Controls (#131), Facility (#132), Data hall 3D (#133) and Model
+  (#134), plus the app shell and alert inbox (#129).
+- Controls (#131): monitor, advisory and automatic control levels; advisory queues each
+  proposed action for an operator for 15 minutes. Limits are checked on the server and every
+  change is logged. Excluded nodes, maintenance windows, and nodes drained or down in Nagios
+  are left alone by the rules.
+- Overrides (#59): release a hold or cancel a cooling request with a reason; approve or
+  dismiss a proposal, checked again against the limits at that minute. A released hold ends
+  at the release everywhere it is counted; the original decision is not changed.
+- New data steps: `python -m cassandra.data.nagios` (node health, 2.1 MB for seven months)
+  and `python -m cassandra.data.facility` (power meters and PUE, the two liquid cooling
+  loops, six room air units and weather as one-minute tables, 11 MB).
+- Two rule changes from the replay, both found while building the live view: no actions in
+  a minute when the monitoring feed is down (the replay made 32 decisions on warnings caused by
+  missing data), and no actions on nodes drained or down in Nagios. Over the whole test
+  period the live rules made 29 fewer holds, 57 fewer flags and 5 fewer cooling requests than
+  the replay. 6,905 of 15,111 events were acted on beforehand (45.7%); 8,204 of 832,421 job
+  starts would have waited.
+- Model tab: before release, the tuning days are the only evaluation shown; how the
+  warnings are doing now uses only data up to the clock. Over the day before 25 Feb 03:05
+  the warnings were well calibrated (predicted 97.2% in the top band, 98.7% reached 75 C).
+  Inputs have shifted since the training months: inlet air median 22.4 C against 20.8 C
+  (stability index 0.62), GPU temperature 0.28; fan speed stable (0.09).
+- Facility data: the two cooling loops raised 71 (Q101) and 425 (Q102) alarms in the test
+  period, mostly low flow. Two of the six room air units (cdz5, cdz6) supply air within
+  1 C of what they take in, so they do little cooling.
+- 3D hall uses three.js 0.170, bundled in `static/vendor` with its MIT licence so the app
+  works offline.
+- 159 tests (web tests run on small synthetic grids). Login, roles and the hash-chained
+  audit log come in M3; until then changes are recorded as "operator".
+- Next: Ed tests the site; a small demo data pack so it runs on the laptop; then M3.
+
 ## 2026-12-19 (replay, #11)
 - New package `cassandra.replay`. The rule layer runs minute by minute over a period, fed
   by the warning classifier and the job-start classifier, both trained only on data before
