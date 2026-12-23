@@ -105,7 +105,7 @@ class Database:
                 for r in records]
         with self.lock, self.conn:
             marks = ", ".join("?" * len(COLUMNS))
-            sql = f"insert into decisions ({', '.join(COLUMNS)}) values ({marks})"  # noqa: S608
+            sql = f"insert into decisions ({', '.join(COLUMNS)}) values ({marks})"  # noqa: S608  # nosec B608: fixed names, bound values
             self.conn.executemany(sql, rows)
 
     def delete_after(self, minute: int) -> None:
@@ -150,7 +150,7 @@ class Database:
             if text:
                 where.append("reason like ?")
                 a.append(f"%{text}%")
-            sql = (f"select {', '.join(COLUMNS)} from decisions where {' and '.join(where)} "  # noqa: S608
+            sql = (f"select {', '.join(COLUMNS)} from decisions where {' and '.join(where)} "  # noqa: S608  # nosec B608: fixed names, bound values
                    "order by minute desc, id desc limit ?")
             with self.lock:
                 rows = self.conn.execute(sql, [*a, limit]).fetchall()
@@ -164,7 +164,7 @@ class Database:
             if text:
                 where.append("detail like ?")
                 a.append(f"%{text}%")
-            sql = ("select minute, time, real_time, actor, kind, node, rack, detail "  # noqa: S608
+            sql = ("select minute, time, real_time, actor, kind, node, rack, detail "  # noqa: S608  # nosec B608: fixed names, bound values
                    f"from operator_log where {' and '.join(where)} "
                    "order by minute desc, id desc limit ?")
             with self.lock:
@@ -248,7 +248,7 @@ class Database:
         marks = ", ".join("?" * len(ids))
         with self.lock:
             rows = self.conn.execute(
-                f"select * from overrides where decision_id in ({marks})", ids).fetchall()  # noqa: S608
+                f"select * from overrides where decision_id in ({marks})", ids).fetchall()  # noqa: S608  # nosec B608: fixed names, bound values
         return {r["decision_id"]: dict(r) for r in rows}
 
     def latest_decision(self, upto: int, action: str, node: int | None = None,
@@ -257,7 +257,7 @@ class Database:
         col, val = ("node", node) if node is not None else ("rack", rack)
         with self.lock:
             r = self.conn.execute(
-                f"select id, minute, hold_until_minute, rack from decisions "  # noqa: S608
+                f"select id, minute, hold_until_minute, rack from decisions "  # noqa: S608  # nosec B608: fixed names, bound values
                 f"where action = ? and {col} = ? and minute <= ? "
                 "order by minute desc, id desc limit 1", (action, val, upto)).fetchone()
         return dict(r) if r else None
@@ -283,7 +283,7 @@ class Database:
         if since is not None:
             where.append("minute >= ?")
             args.append(since)
-        sql = (f"select id, {', '.join(COLUMNS)} from decisions "  # noqa: S608
+        sql = (f"select id, {', '.join(COLUMNS)} from decisions "  # noqa: S608  # nosec B608: fixed names, bound values
                f"where {' and '.join(where)} order by minute desc, id desc limit ?")
         with self.lock:
             rows = self.conn.execute(sql, [*args, limit]).fetchall()
@@ -333,9 +333,9 @@ class Database:
             for col, val in (("status", status), ("assignee", assignee),
                              ("snooze_until", snooze_until)):
                 if val is not None:   # col is one of three fixed names, never user input
-                    self.conn.execute(f"update alerts set {col} = ?" + where,  # noqa: S608
+                    self.conn.execute(f"update alerts set {col} = ?" + where,  # noqa: S608  # nosec B608: fixed names, bound values
                                       (val, node, start))
-            self.conn.execute("update alerts set updated_by = ?, updated_at = ?"  # noqa: S608
+            self.conn.execute("update alerts set updated_by = ?, updated_at = ?"  # noqa: S608  # nosec B608: fixed names, bound values
                               + where, (by, now, node, start))
 
     def setting(self, key: str) -> str | None:
