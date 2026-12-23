@@ -116,7 +116,9 @@ function render() {
   const badge = $("live-badge");
   badge.className = "badge " + (s.state !== "live" ? "ended" : s.feed === "down" ? "down" : "live");
   $("live-text").textContent = s.state !== "live" ? "NO DATA" : s.feed === "down" ? "FEED DOWN" : "LIVE";
-  $("clock-sub").textContent = `Last reading ${fmtTime(s.time)} · refreshes every 20 s`;
+  $("clock-sub").textContent = s.last_reading
+    ? `Last reading ${fmtTime(s.last_reading, s.state === "end_of_data" ? { day: "numeric", month: "short" } : undefined)} · refreshes every 20 s`
+    : "No readings yet · refreshes every 20 s";
   $("hot-count").textContent = s.hot_nodes;
   $("mode-chip").textContent = MODES[s.mode] || s.mode;
 

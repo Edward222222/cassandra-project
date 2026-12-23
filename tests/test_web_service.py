@@ -87,7 +87,8 @@ def test_status_states():
     s = svc.status()
     assert s["state"] == "live" and s["predictions"] and s["minute"] == 300
     now.t += timedelta(minutes=T)
-    assert svc.status()["state"] == "end_of_data"
+    end = svc.status()
+    assert end["state"] == "end_of_data" and end["last_reading"] == svc.when(T - 1)
     early, _ = make(0)
     early.clock = Clock(override="2022-01-10T23:00", now=FixedNow(datetime(2027, 1, 1, tzinfo=UTC)))
     assert early.status()["state"] == "before_data"

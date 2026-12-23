@@ -130,7 +130,8 @@ class MinuteService:
         if state == "live":
             temp = self.src.store.window(config.TARGET, m, m + 1)[:, 0]
             hot = int(np.sum(np.nan_to_num(temp) >= config.THRESHOLD_C))
-        return {"time": self.when(m), "minute": m, "state": state,
+        last = None if state == "before_data" else self.when(min(m, self.src.store.n_minutes - 1))
+        return {"time": self.when(m), "minute": m, "state": state, "last_reading": last,
                 "feed": "down" if feed else "ok", "predictions": predictions,
                 "fallback": fallback, "hot_nodes": hot,
                 "mode": self.controls.mode,
