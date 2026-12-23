@@ -151,6 +151,10 @@ def create_app(service: MinuteService | None = None) -> FastAPI:
             raise HTTPException(404, "approve or dismiss")
         return guarded(svc().decide_proposal, qid, decision == "approve", "operator")
 
+    @app.get("/api/model")
+    def model():
+        return svc().model()
+
     @app.get("/api/hall")
     def hall(at: int | None = Query(None, ge=0), span: str = "24h"):
         try:

@@ -56,6 +56,23 @@ class GridStore:
                 out[sel] = grid[nodes[sel], minutes[sel] - self.offsets[i]]
         return out
 
+    def rows(self, metric: str, nodes, start: int, stop: int, step: int = 1) -> np.ndarray:
+        """Readings of a few nodes over a long span, every ``step`` minutes: (nodes, minutes).
+        Much faster than ``values`` for this shape, as each node's readings are stored together."""
+        nodes = np.asarray(nodes)
+        parts = []
+        keep = np.arange(start, stop, step)
+        for i, grid in enumerate(self._grids[metric]):
+            sel = keep[(keep >= self.offsets[i]) & (keep < self.offsets[i + 1])]
+            if not sel.size:
+                continue
+            if grid is None:
+                parts.append(np.full((len(nodes), sel.size), np.nan, np.float32))
+                continue
+            a, b = sel[0] - self.offsets[i], sel[-1] - self.offsets[i] + 1
+            parts.append(np.asarray(grid[nodes, a:b])[:, ::step].astype(np.float32))
+        return np.concatenate(parts, axis=1) if parts else np.empty((len(nodes), 0), np.float32)
+
     def window(self, metric: str, start: int, stop: int) -> np.ndarray:
         """Contiguous (N_NODES, stop - start) block of readings, joined across months."""
         parts = []

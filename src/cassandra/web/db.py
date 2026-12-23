@@ -93,6 +93,7 @@ class Database:
     def __init__(self, path: Path | str = ":memory:"):
         if path != ":memory:":
             Path(path).parent.mkdir(parents=True, exist_ok=True)
+        self.path = None if path == ":memory:" else Path(path)
         self.conn = sqlite3.connect(str(path), check_same_thread=False)
         self.conn.row_factory = sqlite3.Row
         self.lock = threading.Lock()
@@ -260,6 +261,10 @@ class Database:
                 f"where action = ? and {col} = ? and minute <= ? "
                 "order by minute desc, id desc limit 1", (action, val, upto)).fetchone()
         return dict(r) if r else None
+
+    def decision_count(self) -> int:
+        with self.lock:
+            return self.conn.execute("select count(*) from decisions").fetchone()[0]
 
     def last_minute(self) -> int | None:
         with self.lock:

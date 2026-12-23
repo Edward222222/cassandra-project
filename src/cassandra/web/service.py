@@ -16,12 +16,15 @@ from __future__ import annotations
 import json
 import math
 from collections import deque
+from datetime import UTC, datetime
 
 import numpy as np
 import pandas as pd
 
+import cassandra
 from cassandra import config
 from cassandra.data import racks
+from cassandra.ml.features import FEATURES
 from cassandra.rules import checks
 from cassandra.rules.engine import Action, Decision, JobStart, RuleEngine
 from cassandra.rules.limits import Limits
@@ -50,6 +53,15 @@ AIR_UNIT_IDLE_DELTA_C = 1.0  # air leaving within 1 C of the air coming in: litt
 LOOPS = ("Q101", "Q102")
 AIR_UNITS = tuple(f"cdz{k}" for k in range(1, 7))
 HALL_BACK_MIN = 7 * 1440    # the data hall can look back a week
+TUNE_REPORT = config.REPO_ROOT / "reports" / "evaluation_tune.json"
+CAL_EDGES = (0.0, 0.05, 0.15, 0.25, 0.35, 0.5, 0.7, 1.0)
+TRAIN_FROM = "2021-10-01T00:00+00:00"   # the final models' training months
+TRAIN_TO = "2022-01-11T00:00+00:00"
+DRIFT_METRICS = (("gpu0_core_temp", "GPU temperature"), ("total_power", "node power"),
+                 ("fan0_0", "fan speed"), ("ambient", "inlet air"))
+DRIFT_NODES = np.arange(10, 980, 20)                # one node per rack (slot 11)
+DRIFT_EVERY_MIN = 10
+DRIFT_MIN_SAMPLES = 200
 HALL_SPANS = {"1h": (60, 1), "6h": (360, 5), "24h": (1440, 10), "7d": (HALL_BACK_MIN, 60)}
 ALARM_NAMES = {"alarm": "loop alarm", "alarm_supply_high": "supply water too warm",
                "alarm_return_high": "return water too warm", "alarm_flow_low": "flow too low"}
@@ -57,6 +69,11 @@ ALARM_NAMES = {"alarm": "loop alarm", "alarm_supply_high": "supply water too war
 SENSOR_DAY_MIN = 1440
 CHUNK_MIN = 1440
 COOLING_SHOWN_MIN = 30
+
+
+def bin_shares(values: np.ndarray, edges: np.ndarray) -> np.ndarray:
+    """Share of values in each bin; values outside the edges count in the end bins."""
+    return np.histogram(np.clip(values, edges[0], edges[-1]), edges)[0] / max(1, values.size)
 
 
 def datastate_down(temp: np.ndarray) -> np.ndarray:
@@ -75,6 +92,8 @@ class MinuteService:
         self.src, self.clock, self.db = sources, clock, db
         self.controls = Controls(db)
         self._hot_days: dict[int, tuple[np.ndarray, int]] = {}   # data hall timeline
+        self._reference: dict | None = None    # training-month input statistics
+        self.started = datetime.now(UTC)
         self.engine = RuleEngine(db.limits() or Limits())
         self.stepped: int | None = self._load_state()   # last minute the engine processed
         if self.stepped is not None and self.stepped > self.minute():
@@ -228,6 +247,153 @@ class MinuteService:
                             else (np.asarray(self.src.job_index[:, m]) >= 0).astype(int).tolist())
         out["series"] = self._series(m)
         out["recent_actions"] = self.db.decisions(m, limit=FEED_SHOWN)
+        return out
+
+    # --- model and system health (#134) ----------------------------------------------------
+    def model(self) -> dict:
+        """What the models are and how they were checked before release (the tuning days),
+        how they are doing now (only from data up to the clock), whether today's inputs still
+        look like the training months, and the health of this server."""
+        m = self.advance()
+        out = {"time": self.when(m), "minute": m, "card": self._model_card(),
+               "validation": self._validation()}
+        out["live"] = {p: self.history(p).get("rates") for p in ("today", "7d")}
+        out["calibration"] = self._calibration(m)
+        out["drift"] = self._drift(m)
+        out["system"] = self._system(m)
+        return out
+
+    def _model_card(self) -> dict:
+        return {"name": self.src.model, "trained": "1 Oct 2021 to 10 Jan 2022",
+                "horizons_min": list(HORIZONS),
+                "outputs": ["chance of reaching 75 °C within 5, 10 and 15 minutes",
+                            "forecast change in GPU temperature 5, 10 and 15 minutes ahead"],
+                "kind": "gradient-boosted trees (LightGBM), one model per output and horizon",
+                "inputs": [{"name": k, "about": v} for k, v in FEATURES.items()],
+                "warn_threshold": self.engine.limits.warn_threshold,
+                "retrained_while_running": False}
+
+    def _validation(self) -> dict | None:
+        """The tuning-day evaluation (1-10 Jan 2022): what was known when the models went live."""
+        if not TUNE_REPORT.exists():
+            return None
+        r = json.loads(TUNE_REPORT.read_text())
+        rows = []
+        for h, v in r["horizons"].items():
+            acc, warns = v["accuracy"], v["warnings"]
+            name = next(k for k in warns if k.startswith("warning classifier"))
+            w, a70 = warns[name], warns["alert at 70 C"]
+            rows.append({"horizon_min": int(h), "events": w["events"],
+                         "error_c": acc["gbm"]["error_c"],
+                         "persistence_error_c": acc["persistence"]["error_c"],
+                         "classifier": name.replace("warning classifier ", ""),
+                         "recall": w["warned_share"], "recall_early": w["warned_early_share"],
+                         "median_lead_min": w["median_lead_min"], "precision": w["precision"],
+                         "false_alarms_per_day": w["false_alarms_per_day"],
+                         "alert70": {"recall": a70["warned_share"], "precision": a70["precision"],
+                                     "false_alarms_per_day": a70["false_alarms_per_day"]}})
+        return {"period": r["period"], "commit": r["commit"], "rows": rows}
+
+    def _calibration(self, m: int) -> dict | None:
+        """Over the last day that is complete (each minute's next 15 minutes have happened):
+        for each band of predicted chance, how often the node really reached 75 C."""
+        h = 15
+        hi = m - h                       # last minute whose outcome is known
+        lo = max(self.src.pred_start, hi - SENSOR_DAY_MIN + 1)
+        if hi < lo or not self.src.has_predictions(hi):
+            return None
+        p = np.asarray(self.src.warn[h][:, lo - self.src.pred_start:hi + 1 - self.src.pred_start],
+                       dtype=np.float32)
+        temp = self.src.store.window(config.TARGET, lo + 1, hi + h + 1)
+        reached = np.zeros(p.shape, bool)
+        hot = np.nan_to_num(temp) >= config.THRESHOLD_C
+        for k in range(h):
+            reached |= hot[:, k:k + p.shape[1]]
+        known = ~np.isnan(p) & ~np.isnan(temp[:, h - 1:h - 1 + p.shape[1]])
+        bands = []
+        for a, b in zip(CAL_EDGES[:-1], CAL_EDGES[1:], strict=True):
+            sel = known & (p >= a) & (p < b if b < 1 else p <= b)
+            n = int(sel.sum())
+            bands.append({"from": a, "to": b, "n": n,
+                          "predicted": float(p[sel].mean()) if n else None,
+                          "observed": float(reached[sel].mean()) if n else None})
+        return {"from": self.when(lo), "to": self.when(hi), "horizon_min": h, "bands": bands}
+
+    def _drift(self, m: int) -> list[dict]:
+        """Population stability index of each main input, last 24 h against the training
+        months, on one node per rack every 10 minutes. Under 0.1 stable, 0.1-0.25 some change,
+        over 0.25 a large change."""
+        if self._reference is None:
+            self._reference = self._training_reference()
+        out = []
+        lo = max(0, m - SENSOR_DAY_MIN + 1)
+        for metric, label in DRIFT_METRICS:
+            ref = self._reference.get(metric)
+            now = self._sample(metric, lo, m + 1)
+            row = {"metric": metric, "label": label, "psi": None, "n_now": int(now.size)}
+            if ref is not None and now.size >= DRIFT_MIN_SAMPLES:
+                share = np.clip(bin_shares(now, np.array(ref["edges"])), 1e-4, None)
+                expected = np.clip(np.array(ref.get("shares", share)), 1e-4, None)
+                row["psi"] = round(float(np.sum((share - expected) * np.log(share / expected))), 3)
+                row["training"] = ref["quartiles"]
+                row["now"] = [round(float(v), 1) for v in np.percentile(now, [25, 50, 75])]
+            out.append(row)
+        return out
+
+    def _training_reference(self) -> dict:
+        """Deciles and quartiles of each drift input over the training months (1 Oct 2021 to
+        10 Jan 2022), worked out once per server start."""
+        a = self.src.store.minute(TRAIN_FROM)
+        b = min(self.src.store.minute(TRAIN_TO), self.src.store.n_minutes)
+        ref = {}
+        if b <= a:
+            return ref
+        for metric, _ in DRIFT_METRICS:
+            v = self._sample(metric, max(0, a), b)
+            if v.size < DRIFT_MIN_SAMPLES:
+                continue
+            edges = np.unique(np.percentile(v, np.linspace(0, 100, 11)))
+            quartiles = np.percentile(v, [25, 50, 75])
+            ref[metric] = {"edges": edges.tolist(),
+                           "shares": bin_shares(v, edges).tolist(),
+                           "quartiles": [round(float(q), 1) for q in quartiles]}
+        return ref
+
+    def _sample(self, metric: str, lo: int, hi: int) -> np.ndarray:
+        """One node per rack, every 10 minutes in [lo, hi): the readings that are present."""
+        store = self.src.store
+        if hasattr(store, "rows"):
+            v = store.rows(metric, DRIFT_NODES, lo, hi, DRIFT_EVERY_MIN)
+        else:
+            minutes = np.arange(lo, hi, DRIFT_EVERY_MIN)
+            v = store.values(metric, np.repeat(DRIFT_NODES, len(minutes)),
+                             np.tile(minutes, len(DRIFT_NODES)))
+        v = np.ravel(v)
+        return v[~np.isnan(v)]
+
+    def _system(self, m: int) -> dict:
+        db_file = self.db.path
+        now = self.minute()
+        lag = None if self.stepped is None else max(0, min(now, self.src.store.n_minutes - 1)
+                                                         - self.stepped)
+        started = self.clock.data_time() - (datetime.now(UTC) - self.started)
+        return {"server_started": started.isoformat(timespec="seconds"),
+                "uptime_min": int((datetime.now(UTC) - self.started).total_seconds() // 60),
+                "clock": self.when(now), "data_minute": self.when(m),
+                "rules_up_to": self.when(self.stepped) if self.stepped is not None else None,
+                "rules_lag_min": lag,
+                "predictions": "available" if self.src.has_predictions(m) else "none for this time",
+                "decisions_stored": self.db.decision_count(),
+                "database_mb": round(db_file.stat().st_size / 1e6, 1) if db_file else None,
+                "version": cassandra.__version__,
+                "sensors": {name: s for name, s in self.sensor_overview(m).items()}}
+
+    def sensor_overview(self, m: int) -> dict:
+        """Share of nodes reporting each main sensor at this minute."""
+        out = {}
+        for metric, label in DRIFT_METRICS:
+            v = self.src.store.window(metric, m, m + 1)[:, 0]
+            out[label] = round(float(np.mean(~np.isnan(v))), 3)
         return out
 
     # --- data hall (#133) ----------------------------------------------------------------
