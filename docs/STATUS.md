@@ -31,6 +31,23 @@ the commit and seed it was produced with.
 | Rule layer replayed: settings tuned on the tuning days, then the test period | `reports/replay.md` (+ `.json`, `.png`) | #11 |
 | Experiments to improve the models | added to the evaluation table as each is run | #95 |
 
+## 2026-12-23 (demo pack, #136)
+- `python -m cassandra.demo.pack` builds a demo pack (#137): real data for 18-26 Feb 2022
+  from every source the dashboard reads, on the usual minute timeline. 223 MB zipped,
+  1.1 GB unzipped (node readings 921 MB). Only the jobs that ran in the window are kept.
+  The Model tab's training-month summary is worked out on the full data and included.
+- The app runs on a pack when the processed folder holds `pack.json` (#138). Readings
+  outside the window are missing, the data hall's look-back stays inside it, and before or
+  after the window the screen says what the pack covers.
+- Checked in a clean environment with only `requirements.txt`, from the unzipped zip: ready
+  in 10 s at 25 Feb 03:19, with the same 32 hot nodes, warnings and holds as the full data.
+  The rules start from the beginning of the window, and their decisions match the full run
+  exactly from three hours in (405 of 405 in the day to 25 Feb 03:19). Every tab loads with
+  no console errors.
+- README steps for a Windows laptop (#139). The pack is shared privately, not in the
+  repository.
+- 162 tests.
+
 ## 2026-12-23 (dashboard, #12)
 - New package `cassandra.web`: a FastAPI app with a plain HTML/JS page that polls every
   20 s, and SQLite for decisions, alerts, operator actions, limits and settings. Run with

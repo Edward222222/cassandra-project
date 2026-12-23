@@ -5,6 +5,7 @@ with access to the project folder and the GitHub repository. Newest first.
 
 | Date | What I asked for | What the AI produced | What I checked or changed | Outcome |
 |---|---|---|---|---|
+| 2026-12-23 | Demo pack for a laptop | Pack builder cutting every dashboard source to a 9-day window; app runs on a pack; checked against the full data; Windows set-up steps in the README; tests | Review pending | Awaiting review |
 | 2026-12-23 | Dashboard web app | FastAPI app and plain JS page running in real time (clock minus 5 years) with the rule engine live; eight tabs (Live, Fleet, History, Audit log, Controls, Facility, Data hall 3D, Model), alert inbox, control levels, operator limits, exclusions, maintenance windows and overrides; Nagios and facility data steps; tests | Review pending | Awaiting review |
 | 2026-12-19 | Replay the rule layer | Minute-by-minute replay of the rules fed by both classifiers; job delay measured against real job starts; summary of actions against threshold events; settings tuned on the tuning days, then one run on the test period with every decision saved; tests | Reviewed the PR on GitHub | Merged |
 | 2026-12-19 | Rule layer | Operator limits, eligibility and hotspot checks, a decision engine (hold node, request cooling, flag) and a decision log with each check's reason; tests for each rule | Reviewed the PR on GitHub | Merged |
