@@ -46,6 +46,42 @@ async function api(path, options) {
   return r.json();
 }
 
+// POST or DELETE; throws the server's reason (e.g. "no longer within limits: ...").
+async function send(path, method = "POST", body) {
+  const r = await fetch(path, { method, headers: body ? { "Content-Type": "application/json" } : {}, body: body ? JSON.stringify(body) : undefined });
+  if (!r.ok) {
+    const d = await r.json().catch(() => ({}));
+    const why = d.detail?.problems || d.detail || r.statusText;
+    throw new Error(Array.isArray(why) ? why.map((x) => x.msg || x).join("; ") : String(why));
+  }
+  return r.json();
+}
+
+// A button that asks for a reason inline before acting: label, placeholder, run(reason).
+function reasonButton(label, placeholder, run, attrs = {}) {
+  const box = el("span", { style: "display:flex;gap:6px;flex-wrap:wrap;align-items:center;flex:1" });
+  const start = el("button", { class: "btn ghost", ...attrs }, label);
+  const closed = () => box.replaceChildren(start);
+  start.addEventListener("click", () => {
+    const why = el("input", { placeholder, "aria-label": `Reason: ${label}`, style: "flex:1 1 140px;min-width:0;background:#0a1628;border:1px solid #24456a;border-radius:7px;padding:7px;font-size:13px" });
+    const ok = el("button", { class: "btn", style: "padding:6px 10px;font-size:12px" }, "Confirm");
+    const no = el("button", { class: "btn ghost", style: "padding:6px 10px;font-size:12px" }, "Cancel");
+    const err = el("span", { role: "alert", style: "flex-basis:100%;font-size:12px;color:#ffb3bb" });
+    const go = async () => {
+      if (why.value.trim().length < 3) { err.textContent = "Give a reason (it goes in the audit log)."; return; }
+      ok.disabled = true;
+      try { await run(why.value.trim()); } catch (e) { err.textContent = e.message; ok.disabled = false; }
+    };
+    ok.addEventListener("click", go);
+    why.addEventListener("keydown", (e) => { if (e.key === "Enter") go(); if (e.key === "Escape") closed(); });
+    no.addEventListener("click", closed);
+    box.replaceChildren(why, ok, no, err);
+    why.focus();
+  });
+  closed();
+  return box;
+}
+
 const state = { status: null, polledAt: 0, alerts: [], filter: "open", tab: "live" };
 const tabs = {};          // id -> { render(status), refresh() }
 
@@ -194,7 +230,7 @@ document.addEventListener("keydown", (e) => {
 
 // ---- for the tabs ---------------------------------------------------------------------
 window.Cassandra = {
-  el, api, fmtTemp, fmtTime, settings, state,
+  el, api, send, reasonButton, fmtTemp, fmtTime, settings, state,
   tab(id, impl) { tabs[id] = impl; if (state.tab === id) show(location.hash); },
 };
 

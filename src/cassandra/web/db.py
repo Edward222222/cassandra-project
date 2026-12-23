@@ -8,10 +8,15 @@ from __future__ import annotations
 import json
 import sqlite3
 import threading
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
 from cassandra.rules.limits import Limits
+
+
+def _shift(iso: str, minutes: int) -> str:
+    return (datetime.fromisoformat(iso) + timedelta(minutes=minutes)).isoformat()
+
 
 SCHEMA = """
 create table if not exists decisions (
@@ -63,6 +68,13 @@ create table if not exists queue (
     decided_by text,
     decided_minute integer
 );
+create table if not exists overrides (
+    decision_id integer primary key,
+    minute integer not null,
+    kind text not null,
+    actor text not null,
+    reason text
+);
 create table if not exists history_days (
     day integer primary key,
     data text not null
@@ -101,6 +113,7 @@ class Database:
             self.conn.execute("delete from settings where key = 'engine'")
             self.conn.execute("delete from operator_log where minute > ?", (minute,))
             self.conn.execute("delete from queue where minute > ?", (minute,))
+            self.conn.execute("delete from overrides where minute > ?", (minute,))
             self.conn.execute("delete from history_days where day >= ?", (minute // 1440,))
 
     def log(self, minute: int, time: str, actor: str, kind: str, detail: str,
@@ -198,18 +211,55 @@ class Database:
                                     (day,)).fetchone()
         return json.loads(row[0]) if row else None
 
+    def forget_history_day(self, day: int) -> None:
+        """Drop a cached day of History (it is worked out again when next asked for)."""
+        with self.lock, self.conn:
+            self.conn.execute("delete from history_days where day = ?", (day,))
+
     def save_history_day(self, day: int, data: dict) -> None:
         with self.lock, self.conn:
             self.conn.execute("insert or replace into history_days (day, data) values (?, ?)",
                               (day, json.dumps(data)))
 
     def decisions_between(self, lo: int, hi: int) -> list[dict]:
-        """Every decision with lo <= minute < hi, oldest first (no checks or limits)."""
+        """Every decision with lo <= minute < hi, oldest first (no checks or limits). A hold
+        an operator released early ends at the release."""
         with self.lock:
             rows = self.conn.execute(
-                "select minute, action, node, rack, hold_until_minute from decisions "
-                "where minute >= ? and minute < ? order by minute, id", (lo, hi)).fetchall()
+                "select d.id, d.minute, d.action, d.node, d.rack, "
+                "case when o.minute is not null and o.minute < d.hold_until_minute "
+                "then o.minute else d.hold_until_minute end as hold_until_minute, "
+                "o.kind as override from decisions d left join overrides o "
+                "on o.decision_id = d.id where d.minute >= ? and d.minute < ? "
+                "order by d.minute, d.id", (lo, hi)).fetchall()
         return [dict(r) for r in rows]
+
+    # --- operator overrides (#59) ---------------------------------------------------------
+    def add_override(self, decision_id: int, minute: int, kind: str, actor: str,
+                     reason: str) -> None:
+        with self.lock, self.conn:
+            self.conn.execute("insert into overrides (decision_id, minute, kind, actor, reason) "
+                              "values (?, ?, ?, ?, ?)", (decision_id, minute, kind, actor, reason))
+
+    def overrides(self, ids: list[int]) -> dict[int, dict]:
+        if not ids:
+            return {}
+        marks = ", ".join("?" * len(ids))
+        with self.lock:
+            rows = self.conn.execute(
+                f"select * from overrides where decision_id in ({marks})", ids).fetchall()  # noqa: S608
+        return {r["decision_id"]: dict(r) for r in rows}
+
+    def latest_decision(self, upto: int, action: str, node: int | None = None,
+                        rack: int | None = None) -> dict | None:
+        """The newest decision of this kind on the node (or rack) at or before ``upto``."""
+        col, val = ("node", node) if node is not None else ("rack", rack)
+        with self.lock:
+            r = self.conn.execute(
+                f"select id, minute, hold_until_minute, rack from decisions "  # noqa: S608
+                f"where action = ? and {col} = ? and minute <= ? "
+                "order by minute desc, id desc limit 1", (action, val, upto)).fetchone()
+        return dict(r) if r else None
 
     def last_minute(self) -> int | None:
         with self.lock:
@@ -228,8 +278,8 @@ class Database:
         if since is not None:
             where.append("minute >= ?")
             args.append(since)
-        sql = (f"select {', '.join(COLUMNS)} from decisions where {' and '.join(where)} "  # noqa: S608
-               "order by minute desc, id desc limit ?")
+        sql = (f"select id, {', '.join(COLUMNS)} from decisions "  # noqa: S608
+               f"where {' and '.join(where)} order by minute desc, id desc limit ?")
         with self.lock:
             rows = self.conn.execute(sql, [*args, limit]).fetchall()
         out = []
@@ -237,6 +287,12 @@ class Database:
             d = dict(r)
             d["checks"], d["limits"] = json.loads(d["checks"]), json.loads(d["limits"])
             out.append(d)
+        over = self.overrides([d["id"] for d in out])
+        for d in out:
+            o = over.get(d["id"])
+            d["override"] = None if o is None else {k: o[k] for k in ("minute", "kind", "actor")}
+            if o is not None and d.get("time"):      # same clock as the decision's own time
+                d["override"]["time"] = _shift(d["time"], o["minute"] - d["minute"])
         return out
 
     def counts(self, upto: int, since: int | None = None) -> dict[str, int]:

@@ -32,6 +32,7 @@ def audit_filters(source: str = Query("all", pattern="^(all|rules|operators)$"),
 
 AuditFilters = Annotated[dict, Depends(audit_filters)]
 JsonBody = Annotated[dict, Body()]
+Reason = Annotated[str, Query(min_length=3, max_length=200)]
 
 
 def default_service() -> MinuteService:
@@ -126,6 +127,29 @@ def create_app(service: MinuteService | None = None) -> FastAPI:
         except ValueError as e:
             raise HTTPException(400, str(e)) from e
         return {"ok": True}
+
+    # --- overrides (#59) ---------------------------------------------------------------
+    def guarded(fn, *args):
+        try:
+            return fn(*args) or {"ok": True}
+        except LookupError as e:
+            raise HTTPException(404, str(e)) from e
+        except ValueError as e:
+            raise HTTPException(409, str(e)) from e
+
+    @app.post("/api/overrides/hold/{node}/release")
+    def release_hold(node: int, reason: Reason):
+        return guarded(svc().release_hold, node, "operator", reason)
+
+    @app.post("/api/overrides/cooling/{rack}/cancel")
+    def cancel_cooling(rack: int, reason: Reason):
+        return guarded(svc().cancel_cooling, rack, "operator", reason)
+
+    @app.post("/api/overrides/proposals/{qid}/{decision}")
+    def decide(qid: int, decision: str):
+        if decision not in ("approve", "dismiss"):
+            raise HTTPException(404, "approve or dismiss")
+        return guarded(svc().decide_proposal, qid, decision == "approve", "operator")
 
     @app.get("/api/tuning")
     def tuning():

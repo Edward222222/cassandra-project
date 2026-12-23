@@ -31,15 +31,7 @@
   let data = null, tuning = null, draft = {}, message = null;
 
   const input = (attrs) => el("input", { ...attrs, style: `background:#0a1628;border:1px solid #24456a;border-radius:7px;padding:8px;font-size:14px;${attrs.style || ""}` });
-  async function post(url, body, method = "POST") {
-    const r = await fetch(url, { method, headers: body ? { "Content-Type": "application/json" } : {}, body: body ? JSON.stringify(body) : undefined });
-    if (!r.ok) {
-      const d = await r.json().catch(() => ({}));
-      const p = d.detail?.problems || [d.detail || r.statusText];
-      throw new Error(Array.isArray(p) ? p.join("; ") : String(p));
-    }
-    return r.json();
-  }
+  const post = (url, body, method = "POST") => window.Cassandra.send(url, method, body);
   async function act(fn, ok) {
     try { await fn(); message = { ok: true, text: ok }; } catch (e) { message = { ok: false, text: e.message }; }
     await refresh(); window.Cassandra.state.status && setTimeout(() => (message = null), 6000);
@@ -110,10 +102,20 @@
 
   function activeCard() {
     const a = data.active;
-    const rows = a.holds.map((h) => el("tr", {}, el("td", {}, el("a", { href: `#live?node=${h.node}` }, `node ${h.node}`)), el("td", {}, "hold"), el("td", {}, `until ${fmtTime(h.until)}`)))
-      .concat(a.cooling.map((c) => el("tr", {}, el("td", {}, `rack ${c.rack}`), el("td", {}, "cooling request"), el("td", {}, `since ${fmtTime(c.time)}`))));
-    const queue = data.queue.map((q) => el("tr", {}, el("td", {}, q.node === null ? `rack ${q.rack}` : el("a", { href: `#live?node=${q.node}` }, `node ${q.node}`)),
-      el("td", {}, q.action === "hold node" ? "proposed hold" : "proposed cooling"), el("td", { class: "small", style: "font-size:12px" }, q.reason)));
+    const { reasonButton } = window.Cassandra;
+    const small = { style: "padding:5px 9px;font-size:12px" };
+    const rows = a.holds.map((h) => el("tr", {}, el("td", {}, el("a", { href: `#live?node=${h.node}` }, `node ${h.node}`)), el("td", {}, "hold"), el("td", {}, `until ${fmtTime(h.until)}`),
+      el("td", {}, reasonButton("Release", "reason", (why) => act(() => post(`/api/overrides/hold/${h.node}/release?reason=${encodeURIComponent(why)}`), `Hold on node ${h.node} released.`), small))))
+      .concat(a.cooling.map((c) => el("tr", {}, el("td", {}, `rack ${c.rack}`), el("td", {}, "cooling request"), el("td", {}, `since ${fmtTime(c.time)}`),
+        el("td", {}, reasonButton("Cancel", "reason", (why) => act(() => post(`/api/overrides/cooling/${c.rack}/cancel?reason=${encodeURIComponent(why)}`), `Cooling request for rack ${c.rack} cancelled.`), small)))));
+    const decide = (q, how) => {
+      const b = el("button", { class: how === "approve" ? "btn" : "btn ghost", ...small }, how === "approve" ? "Approve" : "Dismiss");
+      b.addEventListener("click", () => act(() => post(`/api/overrides/proposals/${q.id}/${how}`), how === "approve" ? "Approved and applied." : "Proposal dismissed."));
+      return b;
+    };
+    const queue = data.queue.map((q) => el("tr", {}, el("td", { style: "white-space:nowrap" }, q.node === null ? `rack ${q.rack}` : el("a", { href: `#live?node=${q.node}` }, `node ${q.node}`)),
+      el("td", {}, q.action === "hold node" ? "proposed hold" : "proposed cooling", el("br"), el("span", { class: "small", style: "font-size:11px" }, `expires ${fmtTime(new Date((new Date(data.time)).getTime() + (q.expires - data.minute) * 60e3).toISOString())}`)),
+      el("td", { class: "small", style: "font-size:12px" }, q.reason), el("td", { style: "white-space:nowrap" }, decide(q, "approve"), " ", decide(q, "dismiss"))));
     return el("section", { class: "card" }, el("h2", { class: "h2" }, "Active actions"),
       el("table", { class: "t" }, el("tbody", {}, rows.length ? rows : el("tr", {}, el("td", { class: "small" }, "No holds or cooling requests in force.")))),
       data.mode === "advisory" ? el("div", {}, el("h2", { class: "h2", style: "margin-top:14px" }, `Approval queue · ${data.queue.length}`),

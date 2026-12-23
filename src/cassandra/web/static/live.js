@@ -128,12 +128,15 @@
     box.append(el("p", { class: "lab", style: "color:#ffa733;font-weight:600" }, `Action · ${fmtTime(d.time)}`),
       el("h2", { style: "margin:0 0 6px;font-size:20px" }, title),
       data.held_until ? el("p", { style: "margin:0 0 4px" }, `No new jobs scheduled on node ${data.node} until ${fmtTime(data.held_until)}.`)
-        : el("p", { class: "small", style: "font-size:13px;margin:0 0 4px" }, d.action === "hold node" ? "Hold has ended." : ""),
+        : el("p", { class: "small", style: "font-size:13px;margin:0 0 4px" }, d.action === "hold node" ? (d.override ? `Released early by ${d.override.actor} at ${fmtTime(d.override.time)}.` : "Hold has ended.") : ""),
       el("p", { class: "small", style: "font-size:13px;margin:0" }, `Trigger: ${d.reason}.`),
       el("ul", { style: "list-style:none;padding:0;margin:12px 0;font-size:13px" }, checks),
       el("div", { style: "display:flex;gap:8px" },
         el("a", { href: `#audit?node=${data.node}`, class: "btn", style: "flex:1;text-align:center;text-decoration:none" }, "View log"),
-        el("button", { class: "btn ghost", style: "flex:1", disabled: data.held_until ? null : true, title: "Operators can release a hold" }, "Release hold")));
+        data.held_until ? window.Cassandra.reasonButton("Release hold", "why release? e.g. known benchmark", async (why) => {
+          await window.Cassandra.send(`/api/overrides/hold/${data.node}/release?reason=${encodeURIComponent(why)}`);
+          await refresh();
+        }, { style: "flex:1" }) : el("button", { class: "btn ghost", style: "flex:1", disabled: true, title: "Only a hold in force can be released" }, "Release hold")));
     return box;
   }
 

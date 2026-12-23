@@ -22,7 +22,8 @@ import pandas as pd
 
 from cassandra import config
 from cassandra.data import racks
-from cassandra.rules.engine import JobStart, RuleEngine
+from cassandra.rules import checks
+from cassandra.rules.engine import Action, Decision, JobStart, RuleEngine
 from cassandra.rules.limits import Limits
 from cassandra.rules.log import record
 from cassandra.web import datastate, history
@@ -517,7 +518,81 @@ class MinuteService:
             "notify": c.notify(), "queue": self.db.queue(m),
             "active": {"holds": [{"node": n, "until": self.when(end)}
                                  for n, end in sorted(held.items())],
-                       "cooling": [{"rack": d["rack"], "time": d["time"]} for d in cooling]}}
+                       "cooling": [{"rack": d["rack"], "time": d["time"]} for d in cooling
+                                   if d["override"] is None]}}
+
+    # --- overrides (#59) -----------------------------------------------------------------
+    def release_hold(self, node: int, by: str, reason: str) -> None:
+        """End a hold now: jobs can start on the node again from this minute."""
+        m = self.advance()
+        end = self.engine.state.held_until.get(node, -1)
+        hold = self.db.latest_decision(m, "hold node", node=node)
+        if end <= m or hold is None:
+            raise ValueError(f"node {node} is not held")
+        self.engine.state.held_until[node] = m
+        self.db.add_override(hold["id"], m, "released", by, reason)
+        self.db.forget_history_day(hold["minute"] // 1440)
+        self._save_state()
+        self.db.log(m, self.when(m), by, "hold released",
+                    f"hold on node {node} released {end - m} min early: {reason}", node=node,
+                    rack=node // 20)
+
+    def cancel_cooling(self, rack: int, by: str, reason: str) -> None:
+        """Withdraw a cooling request for the rack (the cool-down still applies)."""
+        m = self.advance()
+        req = self.db.latest_decision(m, "request cooling", rack=rack)
+        if req is None or req["minute"] < m - COOLING_SHOWN_MIN + 1:
+            raise ValueError(f"no cooling request in force for rack {rack}")
+        if self.db.overrides([req["id"]]):
+            raise ValueError(f"the cooling request for rack {rack} was already cancelled")
+        self.db.add_override(req["id"], m, "cancelled", by, reason)
+        self.db.log(m, self.when(m), by, "cooling cancelled",
+                    f"cooling request for rack {rack} cancelled: {reason}", rack=rack)
+
+    def decide_proposal(self, qid: int, approve: bool, by: str) -> dict:
+        """Approve or dismiss a proposal queued in advisory mode. An approval is checked again
+        against the limits now, and applied only if it still passes."""
+        m = self.advance()
+        q = self.db.queue_item(qid)
+        if q is None or q["minute"] > m:
+            raise LookupError(f"no proposal {qid}")
+        if q["status"] != "pending":
+            raise ValueError(f"proposal {qid} was already {q['status']}")
+        if q["expires"] <= m:
+            raise ValueError(f"proposal {qid} expired at {self.when(q['expires'])[11:16]} UTC")
+        what = f"node {q['node']}" if q["node"] is not None else f"rack {q['rack']}"
+        if not approve:
+            self.db.queue_decide(qid, "dismissed", by, m)
+            self.db.log(m, self.when(m), by, "proposal dismissed",
+                        f"proposed {q['action']} on {what} dismissed", node=q["node"],
+                        rack=q["rack"])
+            return {"applied": False}
+        lim, st = self.engine.limits, self.engine.state
+        if q["action"] == Action.HOLD:
+            node = q["node"]
+            skip, racks = self.controls.skipped(m, self.src.out_of_service(m))
+            if node in skip or node // 20 in racks:
+                raise ValueError(f"node {node} is excluded, in maintenance or out of service")
+            result = checks.eligible(node, m, None, st, lim, self.engine.n_nodes)
+            result.pop("no recent action")   # its cool-down was started by this proposal
+            failed = [d for ok, d in result.values() if not ok]
+            if failed:
+                raise ValueError("no longer within limits: " + "; ".join(failed))
+            until = m + min(lim.hold_min, lim.max_hold_min)
+            st.held_until[node] = until
+            st.node_cooldown[node] = until + lim.cooldown_min
+            st.hold_starts.append(m)
+            d = Decision(m, Action.HOLD, node, q["rack"], "approved", q["reason"], until, result)
+        else:
+            st.rack_cooldown[q["rack"]] = m + lim.cooldown_min
+            d = Decision(m, Action.COOL, None, q["rack"], "approved", q["reason"])
+        self.db.add_decisions([record(d, lim, self.when(m))])
+        self.db.queue_decide(qid, "approved", by, m)
+        self._save_state()
+        self.db.log(m, self.when(m), by, "proposal approved",
+                    f"proposed {q['action']} on {what} approved and applied", node=q["node"],
+                    rack=q["rack"])
+        return {"applied": True}
 
     def set_mode(self, mode: str, by: str) -> None:
         m = self.advance()
