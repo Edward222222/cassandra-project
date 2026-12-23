@@ -19,17 +19,18 @@ Existing 75 C threshold alerts stay as backup. Pilot at a live site (Marconi100 
 - Split (by date, never random): tune on 1-10 Jan 2022 with models trained on Oct-Dec 2021,
   then retrain the final models on 1 Oct 2021 to 10 Jan 2022; test on 11 Jan to 31 Mar 2022.
   Never tune on the test period. Event counts here use one-minute averages.
-- The web app replays ONLY the test months, reads only data before its replay clock, and never
-  retrains while running. Replay clock = now minus 5 years when that falls in Jan-Mar, else it loops.
+- The web app runs in real time like a live product: clock = current UTC time minus 5 years, no
+  playback speed. `CASSANDRA_CLOCK` sets a start time for development only (never shown in the
+  interface). It reads only data at or before the clock and never retrains while running.
+  Predictions exist for the test months; after 31 Mar 2022 it shows an end-of-data screen.
 - Event = crossing 75 C after >= 10 quiet minutes. The 001 feasibility work counted on
   20-second readings (11,624 in March); the one-minute grids give 7,936 in March.
 
 ## Architecture decisions
 - `src/cassandra/` package: data, ml, rules, replay, audit, web.
 - Web app: FastAPI backend, plain HTML/JS page polling every 20 s, SQLite for users, actions,
-  limits and the audit log. Models run live each minute; replay has a speed control (x1 live,
-  faster for the demo). Main action = hold a node (no new job starts on it for N minutes),
-  measured against real jobs from the job tables.
+  limits and the audit log. The rule engine runs live and saves its state. Main action = hold
+  a node (no new job starts on it for N minutes), measured against real jobs from the job tables.
 - Security mitigations: pseudonymised user/job IDs before storage; login with hashed passwords
   and viewer/operator roles checked server-side; operator limits enforced in the rule engine
   plus a hash-chained, verifiable audit log. Model files are checksum-verified before loading.

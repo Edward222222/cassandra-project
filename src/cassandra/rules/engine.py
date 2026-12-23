@@ -29,6 +29,9 @@ from cassandra.rules import checks
 from cassandra.rules.limits import Limits
 
 
+def _minutes(n: int) -> str:
+    return f"{n} minute" if n == 1 else f"{n} minutes"
+
 class Action(StrEnum):
     HOLD = "hold node"
     COOL = "request cooling"
@@ -76,7 +79,7 @@ class RuleEngine:
         for n in np.flatnonzero(self.streak == lim.persist_min):
             triggers[int(n)] = {"trigger": "warning", "qos": None,
                                 "detail": f"warning probability {prob[n]:.2f} for "
-                                          f"{lim.persist_min} minutes"}
+                                          f"{_minutes(lim.persist_min)}"}
         for s in starts:
             if s.risk >= lim.job_start_threshold:
                 t = triggers.setdefault(s.node, {"trigger": "job start", "detail": ""})
@@ -114,6 +117,6 @@ class RuleEngine:
             self.state.node_cooldown[node] = until + lim.cooldown_min
             self.state.hold_starts.append(minute)
             decisions.append(Decision(minute, Action.HOLD, node, rack, t["trigger"],
-                                      f"{t['detail']}; node held for {lim.hold_min} minutes",
+                                      f"{t['detail']}; node held for {_minutes(lim.hold_min)}",
                                       until=until, checks=result))
         return decisions
