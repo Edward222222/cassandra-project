@@ -6,7 +6,7 @@ from contextlib import asynccontextmanager
 from pathlib import Path
 from typing import Annotated
 
-from fastapi import Depends, FastAPI, HTTPException, Query
+from fastapi import Body, Depends, FastAPI, HTTPException, Query
 from fastapi.responses import FileResponse, PlainTextResponse
 from fastapi.staticfiles import StaticFiles
 
@@ -31,6 +31,7 @@ def audit_filters(source: str = Query("all", pattern="^(all|rules|operators)$"),
 
 
 AuditFilters = Annotated[dict, Depends(audit_filters)]
+JsonBody = Annotated[dict, Body()]
 
 
 def default_service() -> MinuteService:
@@ -116,6 +117,65 @@ def create_app(service: MinuteService | None = None) -> FastAPI:
     @app.get("/api/delayed-jobs")
     def delayed_jobs(limit: int = Query(10, ge=1, le=100)):
         return svc().delayed_jobs(limit)
+
+    # --- controls (#131). Who made a change comes from the signed-in user once login is
+    # added (M3); until then every change is recorded as "operator".
+    def guard(fn, *args):
+        try:
+            fn(*args)
+        except ValueError as e:
+            raise HTTPException(400, str(e)) from e
+        return {"ok": True}
+
+    @app.get("/api/tuning")
+    def tuning():
+        """What each rule setting did on the tuning days (1-10 Jan), from the replay (#11)."""
+        r = json.loads(TUNED.read_text())
+        return {"chosen": r["chosen"], "max_waited_share": r["max_waited_share"],
+                "settings": [{"persist_min": x["limits"]["persist_min"],
+                              "job_start_threshold": x["limits"]["job_start_threshold"],
+                              "acted_share": x["events_with_action_share"],
+                              "waited_share": x["delay"]["jobs_waited_share"]} for x in r["tune"]]}
+
+    @app.get("/api/controls")
+    def controls():
+        return svc().controls_view()
+
+    @app.post("/api/controls/mode/{mode}")
+    def set_mode(mode: str):
+        return guard(svc().set_mode, mode, "operator")
+
+    @app.post("/api/controls/limits")
+    def set_limits(values: JsonBody):
+        problems = svc().set_limits(values, "operator")
+        if problems:
+            raise HTTPException(400, {"problems": problems})
+        return {"ok": True}
+
+    @app.post("/api/controls/exclusions/{node}")
+    def exclude(node: int, reason: str = Query(..., min_length=3, max_length=200),
+                minutes: int | None = Query(None, ge=5, le=60 * 24 * 30)):
+        if not 0 <= node < config.N_NODES:
+            raise HTTPException(404, f"no node {node}")
+        return guard(svc().exclude, node, "operator", reason, minutes)
+
+    @app.delete("/api/controls/exclusions/{node}")
+    def include(node: int):
+        return guard(svc().include, node, "operator")
+
+    @app.post("/api/controls/maintenance")
+    def add_maintenance(start: str, end: str,
+                        reason: str = Query(..., min_length=3, max_length=200),
+                        rack: int | None = Query(None, ge=0, le=48)):
+        return guard(svc().add_maintenance, start, end, rack, reason, "operator")
+
+    @app.delete("/api/controls/maintenance/{wid}")
+    def remove_maintenance(wid: int):
+        return guard(svc().remove_maintenance, wid, "operator")
+
+    @app.post("/api/controls/notify")
+    def set_notify(rules: JsonBody):
+        return guard(svc().set_notify, rules, "operator")
 
     @app.get("/api/decisions")
     def decisions(limit: int = Query(100, ge=1, le=1000), action: str | None = None,

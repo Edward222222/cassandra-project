@@ -50,6 +50,19 @@ create table if not exists operator_log (
     detail text
 );
 create index if not exists operator_log_minute on operator_log(minute);
+create table if not exists queue (
+    id integer primary key,
+    minute integer not null,
+    expires integer not null,
+    action text not null,
+    node integer,
+    rack integer,
+    trigger text,
+    reason text,
+    status text not null default 'pending',
+    decided_by text,
+    decided_minute integer
+);
 create table if not exists history_days (
     day integer primary key,
     data text not null
@@ -87,6 +100,7 @@ class Database:
             self.conn.execute("delete from decisions where minute > ?", (minute,))
             self.conn.execute("delete from settings where key = 'engine'")
             self.conn.execute("delete from operator_log where minute > ?", (minute,))
+            self.conn.execute("delete from queue where minute > ?", (minute,))
             self.conn.execute("delete from history_days where day >= ?", (minute // 1440,))
 
     def log(self, minute: int, time: str, actor: str, kind: str, detail: str,
@@ -145,6 +159,33 @@ class Database:
                      "reason": dict(r)["detail"]} for r in rows]
         out.sort(key=lambda d: d["minute"], reverse=True)
         return out[:limit]
+
+    def queue_add(self, minute: int, expires: int, action: str, node, rack, trigger, reason):
+        with self.lock, self.conn:
+            self.conn.execute(
+                "insert into queue (minute, expires, action, node, rack, trigger, reason) "
+                "values (?, ?, ?, ?, ?, ?, ?)",
+                (minute, expires, action, node, rack, trigger, reason))
+
+    def queue(self, upto: int, pending_only: bool = True) -> list[dict]:
+        sql = "select * from queue where minute <= ?"
+        args = [upto]
+        if pending_only:
+            sql += " and status = 'pending' and expires > ?"
+            args.append(upto)
+        with self.lock:
+            return [dict(r) for r in self.conn.execute(sql + " order by minute desc, id desc",
+                                                       args).fetchall()]
+
+    def queue_item(self, qid: int) -> dict | None:
+        with self.lock:
+            r = self.conn.execute("select * from queue where id = ?", (qid,)).fetchone()
+        return dict(r) if r else None
+
+    def queue_decide(self, qid: int, status: str, by: str, minute: int) -> None:
+        with self.lock, self.conn:
+            self.conn.execute("update queue set status = ?, decided_by = ?, decided_minute = ? "
+                              "where id = ?", (status, by, minute, qid))
 
     def operator_count(self, upto: int) -> int:
         with self.lock:

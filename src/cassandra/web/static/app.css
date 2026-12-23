@@ -92,3 +92,5 @@ table.t td { padding: 7px 8px; border-bottom: 1px solid var(--row); vertical-ali
   .card { background: #fff; border-color: #bbb; break-inside: avoid; }
   .small, .note, .lab { color: #333; }
 }
+
+.btn:disabled, .btn[disabled] { opacity: .45; cursor: not-allowed; }

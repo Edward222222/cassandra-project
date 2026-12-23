@@ -37,6 +37,16 @@ class Sources:
     job_index: np.ndarray | None = None   # (nodes, minutes) row in jobs, -1 when idle
     jobs: pd.DataFrame | None = None      # one row per job: JOB_COLUMNS
     nagios: pd.DataFrame | None = None    # minute, node, check, value, drained (not-OK rows)
+
+    def __post_init__(self):
+        self.out_keys, self.out_sets = nagios_out(self.nagios)
+
+    def out_of_service(self, minute: int) -> set[int]:
+        """Nodes Nagios shows as drained or down at its latest check (within 15 minutes)."""
+        i = np.searchsorted(self.out_keys, minute, side="right") - 1
+        if i < 0 or minute - self.out_keys[i] >= 15:
+            return set()
+        return self.out_sets[i]
     model: str = MODEL
 
     @property
@@ -59,6 +69,16 @@ class Sources:
         job_index = np.load(jf / "job_index.npy", mmap_mode="r")
         jobs = pd.read_parquet(jf / "job_attrs.parquet", columns=JOB_COLUMNS)
         return cls(store, start, warn, change, starts, job_index, jobs, load_nagios(store))
+
+
+def nagios_out(nagios: pd.DataFrame | None) -> tuple[np.ndarray, list[set[int]]]:
+    """For each Nagios check time, the nodes drained or failing ping (out of service)."""
+    if nagios is None:
+        return np.array([], dtype=np.int64), []
+    bad = nagios[nagios["drained"] | ((nagios["check"] == "alive::ping") & (nagios["value"] != 0))]
+    keys = np.sort(nagios["minute"].unique())
+    groups = {k: set(g["node"].astype(int)) for k, g in bad.groupby("minute")}
+    return keys, [groups.get(k, set()) for k in keys]
 
 
 def load_nagios(store) -> pd.DataFrame | None:

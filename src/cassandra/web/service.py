@@ -4,8 +4,10 @@ Every view is built at the clock's minute from readings, predictions and decisio
 before it, so the dashboard can never show the future. The rule engine runs live: each call
 first steps it through every minute since the last call, using that minute's warnings,
 temperatures and job starts, and stores each decision. It takes no action while the
-monitoring feed is down, and a node with no temperature reading cannot warn. Its state
-(holds, cool-downs, the hourly budget, warning streaks) is saved after every step, so a
+monitoring feed is down, and a node with no temperature reading cannot warn. It leaves alone
+nodes an operator excluded, racks under maintenance and nodes Nagios shows as drained or
+down; in advisory and monitor mode it proposes or records actions instead of applying them.
+Its state (holds, cool-downs, the hourly budget, warning streaks) is saved after every step, so a
 restart carries on exactly where it stopped. On the very first start it steps through the
 period from its beginning.
 """
@@ -24,7 +26,8 @@ from cassandra.rules.engine import JobStart, RuleEngine
 from cassandra.rules.limits import Limits
 from cassandra.rules.log import record
 from cassandra.web import datastate, history
-from cassandra.web.clock import Clock
+from cassandra.web.clock import Clock, parse
+from cassandra.web.controls import PROPOSAL_TTL_MIN, Controls
 from cassandra.web.db import Database
 from cassandra.web.sources import GANGLIA, HORIZONS, SHOWN, Sources
 
@@ -54,6 +57,7 @@ def clean(values) -> list:
 class MinuteService:
     def __init__(self, sources: Sources, clock: Clock, db: Database):
         self.src, self.clock, self.db = sources, clock, db
+        self.controls = Controls(db)
         self.engine = RuleEngine(db.limits() or Limits())
         self.stepped: int | None = self._load_state()   # last minute the engine processed
         if self.stepped is not None and self.stepped > self.minute():
@@ -93,7 +97,7 @@ class MinuteService:
         return {"time": self.when(m), "minute": m, "state": state,
                 "feed": "down" if feed else "ok", "predictions": predictions,
                 "fallback": fallback, "hot_nodes": hot,
-                "mode": self.db.setting("mode") or "automatic",
+                "mode": self.controls.mode,
                 "model": self.src.model if predictions else None,
                 "limits": self.engine.limits.to_dict()}
 
@@ -143,14 +147,32 @@ class MinuteService:
                     continue                 # no fresh data: no action, threshold alert only
                 p = prob[:, k]
                 p[np.isnan(temp[:, k])] = 0  # a node with no temperature now cannot warn
+                skip, skip_racks = self.controls.skipped(minute, self.src.out_of_service(minute))
+                for r in skip_racks:
+                    p[r * 20:(r + 1) * 20] = 0
+                if skip:
+                    p[list(skip)] = 0         # excluded, drained or down: the rules leave it
                 g = by_minute.get(minute)
                 js = [] if g is None else [
                     JobStart(int(n), float(r), None if np.isnan(q) else float(q))
-                    for n, r, q in zip(g["node"], g["risk"], g["qos"], strict=True)]
+                    for n, r, q in zip(g["node"], g["risk"], g["qos"], strict=True)
+                    if int(n) not in skip and int(n) // 20 not in skip_racks]
                 made = self.engine.step(minute, temp[:, k], p, js)
+                mode = self.controls.mode
                 if made and (logged is None or minute > logged):
-                    self.db.add_decisions([record(d, self.engine.limits, self.when(minute))
-                                           for d in made])
+                    rows = []
+                    for d, action in self.controls.hold_back(made, self.engine, mode):
+                        row = record(d, self.engine.limits, self.when(minute))
+                        if action != row["action"]:
+                            row["action"], row["hold_until_minute"] = action, None
+                            if mode == "advisory":
+                                self.db.queue_add(minute, minute + PROPOSAL_TTL_MIN,
+                                                  d.action.value, d.node, d.rack, d.trigger,
+                                                  d.reason)
+                        rows.append(row)
+                    self.db.add_decisions(rows)
+                elif made and mode != "automatic":
+                    self.controls.hold_back(made, self.engine, mode)
         self.stepped = m
         self._save_state()
         return min(m, self.src.store.n_minutes - 1)   # past the end: show the last minute
@@ -473,6 +495,78 @@ class MinuteService:
                 a.get("hold node", 0), a.get("request cooling", 0), a.get("flag", 0),
                 d["job_starts"], d["jobs_waited"], d["node_hours_held"])))
         return "\n".join(lines) + "\n"
+
+    # --- controls (#131) ----------------------------------------------------------------
+    def controls_view(self) -> dict:
+        m = self.advance()
+        c = self.controls
+        held = {n: end for n, end in self.engine.state.held_until.items() if end > m}
+        cooling = self.db.decisions(m, limit=50, since=m - COOLING_SHOWN_MIN + 1,
+                                    action="request cooling")
+        return {
+            "minute": m, "time": self.when(m), "mode": c.mode,
+            "limits": self.engine.limits.to_dict(),
+            "exclusions": [{"node": n, **e, "since": self.when(e["since"]),
+                            "until": None if e["until"] is None else self.when(e["until"])}
+                           for n, e in sorted(c.exclusions().items())
+                           if e["until"] is None or e["until"] > m],
+            "maintenance": [{**w, "start": self.when(w["start"]), "end": self.when(w["end"]),
+                             "active": w["start"] <= m < w["end"]}
+                            for w in c.maintenance() if w["end"] > m],
+            "out_of_service": sorted(self.src.out_of_service(m)),
+            "notify": c.notify(), "queue": self.db.queue(m),
+            "active": {"holds": [{"node": n, "until": self.when(end)}
+                                 for n, end in sorted(held.items())],
+                       "cooling": [{"rack": d["rack"], "time": d["time"]} for d in cooling]}}
+
+    def set_mode(self, mode: str, by: str) -> None:
+        m = self.advance()
+        self.controls.set_mode(mode, by, m, self.when(m))
+
+    def set_limits(self, values: dict, by: str) -> list[str]:
+        """Apply new limits from the next minute on. Returns the problems, if any."""
+        m = self.advance()
+        old = self.engine.limits.to_dict()
+        try:
+            new = Limits.from_dict({**old, **values})
+        except (TypeError, ValueError) as e:
+            return [str(e)]
+        problems = new.problems()
+        if problems:
+            return problems
+        changed = {k: (old[k], v) for k, v in new.to_dict().items() if old[k] != v}
+        if changed:
+            self.engine.set_limits(new)
+            self.db.save_limits(new)
+            self._save_state()
+            detail = "; ".join(f"{k} {a} -> {b}" for k, (a, b) in changed.items())
+            self.db.log(m, self.when(m), by, "limits changed", detail)
+        return []
+
+    def exclude(self, node: int, by: str, reason: str, minutes: int | None) -> None:
+        m = self.advance()
+        self.controls.exclude(node, by, m, self.when(m), reason, minutes)
+
+    def include(self, node: int, by: str) -> None:
+        m = self.advance()
+        self.controls.include(node, by, m, self.when(m))
+
+    def add_maintenance(self, start: str, end: str, rack: int | None, reason: str, by: str):
+        m = self.advance()
+        a = self.src.store.minute(parse(start.strip()))
+        b = self.src.store.minute(parse(end.strip()))
+        if b <= m:
+            raise ValueError("a maintenance window must end in the future")
+        label = f"{self.when(a)[:16]} to {self.when(b)[:16]} UTC"
+        self.controls.add_maintenance(max(a, m), b, rack, reason, by, m, self.when(m), label)
+
+    def remove_maintenance(self, wid: int, by: str) -> None:
+        m = self.advance()
+        self.controls.remove_maintenance(wid, by, m, self.when(m))
+
+    def set_notify(self, rules: dict, by: str) -> None:
+        m = self.advance()
+        self.controls.set_notify(rules, by, m, self.when(m))
 
     # --- audit log (#58) -----------------------------------------------------------------
     def audit(self, **filters) -> dict:

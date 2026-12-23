@@ -25,7 +25,8 @@ def years_back(t: datetime, years: int = YEARS_BACK) -> datetime:
 
 
 def parse(text: str) -> datetime:
-    t = datetime.fromisoformat(text)
+    """An ISO date and time; without a time zone it is taken as UTC."""
+    t = datetime.fromisoformat(text.replace(" ", "+") if text.count(":") > 2 else text)
     return t if t.tzinfo else t.replace(tzinfo=UTC)
 
 
