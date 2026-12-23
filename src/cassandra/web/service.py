@@ -49,6 +49,8 @@ FACILITY_STEP_MIN = 5        # facility charts: five-minute averages
 AIR_UNIT_IDLE_DELTA_C = 1.0  # air leaving within 1 C of the air coming in: little cooling
 LOOPS = ("Q101", "Q102")
 AIR_UNITS = tuple(f"cdz{k}" for k in range(1, 7))
+HALL_BACK_MIN = 7 * 1440    # the data hall can look back a week
+HALL_SPANS = {"1h": (60, 1), "6h": (360, 5), "24h": (1440, 10), "7d": (HALL_BACK_MIN, 60)}
 ALARM_NAMES = {"alarm": "loop alarm", "alarm_supply_high": "supply water too warm",
                "alarm_return_high": "return water too warm", "alarm_flow_low": "flow too low"}
 
@@ -72,6 +74,7 @@ class MinuteService:
     def __init__(self, sources: Sources, clock: Clock, db: Database):
         self.src, self.clock, self.db = sources, clock, db
         self.controls = Controls(db)
+        self._hot_days: dict[int, tuple[np.ndarray, int]] = {}   # data hall timeline
         self.engine = RuleEngine(db.limits() or Limits())
         self.stepped: int | None = self._load_state()   # last minute the engine processed
         if self.stepped is not None and self.stepped > self.minute():
@@ -225,6 +228,69 @@ class MinuteService:
                             else (np.asarray(self.src.job_index[:, m]) >= 0).astype(int).tolist())
         out["series"] = self._series(m)
         out["recent_actions"] = self.db.decisions(m, limit=FEED_SHOWN)
+        return out
+
+    # --- data hall (#133) ----------------------------------------------------------------
+    def hall(self, at: int | None = None, span: str = "24h") -> dict:
+        """The hall at minute ``at`` (default now; at most 7 days back, never ahead of now):
+        every node's readings, warnings, holds and cooling requests as they were then, and
+        the peak number of hot nodes per bucket over the chosen span, ending now."""
+        if span not in HALL_SPANS:
+            raise ValueError(f"span must be one of {', '.join(HALL_SPANS)}")
+        m = self.advance()
+        at = m if at is None else max(m - HALL_BACK_MIN, min(int(at), m))
+        out = {"time": self.when(at), "minute": at, "now": self.when(m), "now_minute": m,
+               "live": at == m}
+        snap = {metric: self.src.store.window(metric, at, at + 1)[:, 0]
+                for metric in datastate.CORE}
+        for metric, values in snap.items():
+            out[metric] = clean(values)
+        out["feed"] = "down" if datastate.feed_down(snap[config.TARGET]) else "ok"
+        out["node_state"] = datastate.node_states(snap).tolist()
+        out["warn15"] = (clean(self.src.warn[15][:, at - self.src.pred_start])
+                         if self.src.has_predictions(at) else None)
+        out["warn_threshold"] = self.engine.limits.warn_threshold
+        out["allocated"] = (None if self.src.job_index is None
+                            else (np.asarray(self.src.job_index[:, at]) >= 0).astype(int).tolist())
+        if at == m:
+            held = {n: end for n, end in self.engine.state.held_until.items() if end > m}
+        else:
+            held = {}
+            for d in self.db.decisions_between(at - self.engine.limits.max_hold_min, at + 1):
+                if d["action"] == "hold node" and d["hold_until_minute"] > at:
+                    held[d["node"]] = d["hold_until_minute"]
+        out["held"] = [{"node": n, "until": self.when(end)} for n, end in sorted(held.items())]
+        out["cooling_racks"] = sorted({
+            d["rack"] for d in self.db.decisions_between(at - COOLING_SHOWN_MIN + 1, at + 1)
+            if d["action"] == "request cooling" and d["override"] is None})
+        span_min, step = HALL_SPANS[span]
+        lo = max(0, m - span_min + 1)
+        hot = self._hot_counts(lo, m + 1)
+        peaks = []
+        for k in range(lo, m + 1, step):
+            chunk = hot[k - lo:k - lo + step]
+            peaks.append(None if np.isnan(chunk).all() else int(np.nanmax(chunk)))
+        out["timeline"] = {"span": span, "step_min": step, "start_minute": lo,
+                           "start": self.when(lo), "peaks": peaks}
+        return out
+
+    def _hot_counts(self, lo: int, hi: int) -> np.ndarray:
+        """Nodes at or above 75 C each minute in [lo, hi), NaN while the feed is down. Whole
+        days are worked out once and kept; today is extended as the clock moves."""
+        out = np.full(hi - lo, np.nan)
+        for day in range(lo // 1440, (hi - 1) // 1440 + 1):
+            d0 = day * 1440
+            want = min(hi, d0 + 1440)
+            counts, done = self._hot_days.get(day, (np.full(1440, np.nan), d0))
+            if done < want:
+                temp = self.src.store.window(config.TARGET, done, want)
+                c = (np.nan_to_num(temp) >= config.THRESHOLD_C).sum(0).astype(float)
+                c[datastate_down(temp)] = np.nan
+                counts = counts.copy()
+                counts[done - d0:want - d0] = c
+                self._hot_days[day] = (counts, want)
+            a, b = max(lo, d0), want
+            out[a - lo:b - lo] = counts[a - d0:b - d0]
         return out
 
     def health(self, m: int) -> dict:
